@@ -11,11 +11,11 @@ export const chartFilters = z.object({
 });
 export type ChartFilters = z.infer<typeof chartFilters>;
 
-export function getFilters(query: Query): ChartFilters {
+export function getFilters(query: Query, role: Role): ChartFilters {
   return {
     movement: chartFilters.shape.movement.safeParse(first(query.movement)).data,
     side: chartFilters.shape.side.safeParse(first(query.side)).data,
-    method: chartFilters.shape.method.safeParse(first(query.method)).data,
+    method: role === Role.DOCTOR ? chartFilters.shape.method.safeParse(first(query.method)).data : undefined,
     mode: chartFilters.shape.mode.safeParse(first(query.mode)).data,
   };
 }
@@ -61,18 +61,20 @@ type MeasuredJournal = Prisma.TherapySessionGetPayload<{ select: typeof finalJou
 export type RomPoint = { id: string; journalId: string; timestamp: number; degrees: number; doctor: string };
 export type RomSeries = { key: string; label: string; points: RomPoint[] };
 
-export function groupRom(journals: MeasuredJournal[], filters: ChartFilters): RomSeries[] {
+export function groupRom(journals: MeasuredJournal[], filters: ChartFilters, role: Role): RomSeries[] {
+  const showMethods = role === Role.DOCTOR;
   const grouped = new Map<string, RomSeries>();
   for (const journal of journals) for (const row of journal.measurements) {
     const mode = row.mode ?? journal.mode;
     if ((filters.movement && row.movement !== filters.movement) || (filters.side && row.shoulderSide !== filters.side) ||
-      (filters.method && row.method !== filters.method) || (filters.mode && mode !== filters.mode)) continue;
+      (showMethods && filters.method && row.method !== filters.method) || (filters.mode && mode !== filters.mode)) continue;
     // Metode "lain" hanya sebanding jika rincian pengukurannya sama.
     const methodDetail = row.method === MeasurementMethod.OTHER ? row.methodNotes ?? "" : "";
     const key = JSON.stringify([row.movement, row.shoulderSide, row.method, methodDetail.trim().toLowerCase(), mode]);
     const label = [
-      movementLabels[row.movement], sideLabels[row.shoulderSide], methodLabels[row.method],
-      methodDetail, mode ? modeLabels[mode] : "Mode belum dicatat",
+      movementLabels[row.movement], sideLabels[row.shoulderSide],
+      ...(showMethods ? [methodLabels[row.method], methodDetail] : []),
+      mode ? modeLabels[mode] : "Mode belum dicatat",
     ].filter(Boolean).join(" · ");
     const series = grouped.get(key) ?? { key, label, points: [] };
     series.points.push({
@@ -80,7 +82,18 @@ export function groupRom(journals: MeasuredJournal[], filters: ChartFilters): Ro
     });
     grouped.set(key, series);
   }
-  return [...grouped.values()].sort((a, b) => a.label.localeCompare(b.label, "id"));
+  const series = [...grouped.values()].sort((a, b) => a.label.localeCompare(b.label, "id") || a.key.localeCompare(b.key));
+  if (showMethods) return series;
+
+  // Seri dengan label pasien yang sama tetap terpisah agar hanya data yang sebanding dihubungkan.
+  const labelCounts = new Map<string, number>();
+  for (const { label } of series) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+  const labelIndexes = new Map<string, number>();
+  return series.map(({ label, points }) => {
+    const index = (labelIndexes.get(label) ?? 0) + 1;
+    labelIndexes.set(label, index);
+    return { points, key: points[0].id, label: labelCounts.get(label)! > 1 ? label + " · Seri " + index : label };
+  });
 }
 
 export async function readProgress(actor: ReportActor, patientId: string, period: ReportPeriod, filters: ChartFilters) {
@@ -88,5 +101,5 @@ export async function readProgress(actor: ReportActor, patientId: string, period
     where: { ...patientScope(actor, patientId), status: JournalStatus.FINALIZED, therapyAt: { gte: period.start, lt: period.end } },
     select: finalJournalSelect, orderBy: [{ therapyAt: "asc" }, { id: "asc" }],
   });
-  return groupRom(rows, filters);
+  return groupRom(rows, filters, actor.role);
 }

@@ -1,4 +1,4 @@
-import { AuditAction, AuditScope } from "@prisma/client";
+import { AuditAction, AuditScope, Role } from "@prisma/client";
 import { getSession } from "@/src/features/auth/session";
 import { database } from "@/src/lib/db";
 import { logAction } from "@/src/features/rehab/core";
@@ -20,8 +20,8 @@ export async function GET(request: Request, context: RouteContext<"/reports/[id]
     const query = Object.fromEntries(new URL(request.url).searchParams);
     const period = getPeriod(query);
     if (!period) return new Response("Rentang tanggal tidak valid.", { status: 400, headers: privateHeaders });
-    const data = await readReport(actor, id, period, getFilters(query));
-    const pdf = await createReportPdf(subject.user.name, period, data);
+    const data = await readReport(actor, id, period, getFilters(query, actor.role));
+    const pdf = await createReportPdf(subject.user.name, period, data, actor.role === Role.DOCTOR);
     await logAction(database(), actor.id, AuditAction.REPORT_EXPORTED, id, AuditScope.CLINICAL);
     return new Response(new Uint8Array(pdf), { headers: {
       ...privateHeaders, "Content-Type": "application/pdf",

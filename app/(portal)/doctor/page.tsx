@@ -27,12 +27,12 @@ export default async function DoctorPage() {
     <div className="dashboard-overview">
       <DashboardHeading
         title="Ikhtisar Praktik & Pasien"
-        description={`Selamat datang, dr. ${data.name}. Pantau jadwal sesi dan kelola jurnal hasil terapi.`}
+        description={`Selamat datang, dr. ${data.name}. Pantau jadwal sesi dan kelola log terapi.`}
         action={
           <div className="heading-quick-actions">
             <Link className="button button-primary" href="/doctor/journals/new">
               <Plus size={15} aria-hidden="true" />
-              <span>Catat Jurnal Baru</span>
+              <span>Buat Log Terapi</span>
             </Link>
             <Link className="button button-secondary" href="/doctor/appointments/new">
               <CalendarPlus size={15} aria-hidden="true" />
@@ -57,7 +57,7 @@ export default async function DoctorPage() {
             hint: data.dateLabel,
           },
           {
-            label: "Draft Jurnal Pending",
+            label: "Draf Log Terapi",
             icon: ClipboardList,
             value: data.draftCount,
             hint: "Perlu finalisasi",
@@ -134,17 +134,17 @@ export default async function DoctorPage() {
 
       <DashboardPanel
         id="draft"
-        title="Draft Jurnal Menunggu Finalisasi"
+        title="Draf Log Terapi Menunggu Finalisasi"
         badge={data.drafts.length}
         action={
           <Link className="panel-action-link" href="/doctor/journals">
-            Semua Jurnal &rarr;
+            Semua Log Terapi &rarr;
           </Link>
         }
       >
         {data.drafts.length === 0 ? (
           <DashboardEmpty>
-            Seluruh jurnal terapi telah difinalisasi. Tidak ada draft yang tertunda.
+            Tidak ada draf log terapi yang menunggu finalisasi.
           </DashboardEmpty>
         ) : (
           <div className="dashboard-table-container">

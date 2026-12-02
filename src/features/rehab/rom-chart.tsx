@@ -23,7 +23,7 @@ export function RomChart({ points, journalBase }: { points: RomPoint[]; journalB
             const point = payload as RomPoint | undefined;
             if (!point) return <g />;
             return <circle cx={cx} cy={cy} r={4} fill="#26759b" stroke="white" strokeWidth={1.5}
-              aria-label={shortDate.format(point.timestamp) + ", " + point.degrees + " derajat, buka jurnal"} role="link" tabIndex={0}
+              aria-label={shortDate.format(point.timestamp) + ", " + point.degrees + " derajat, buka log terapi"} role="link" tabIndex={0}
               className="rom-dot" onClick={() => router.push(journalBase + point.journalId)}
               onKeyDown={event => { if (event.key === "Enter") router.push(journalBase + point.journalId); }} />;
           }}

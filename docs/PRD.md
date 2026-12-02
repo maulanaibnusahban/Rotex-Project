@@ -4,7 +4,7 @@ ROTEX
 
 Rotation Therapy Exercise
 
-Website Manajemen Rehabilitasi Bahu, Jurnal Terapi, dan Monitoring Range of Motion (ROM)
+Website Manajemen Rehabilitasi Bahu, Log Terapi, dan Monitoring Range of Motion (ROM)
 
 | Informasi Dokumen | Detail |
 | --- | --- |
@@ -19,7 +19,7 @@ Dokumen kerja pengembangan website. Istilah “final” merujuk pada empat keput
 
 ## 1. Executive Summary
 
-ROTEX Web Platform adalah aplikasi web pendamping alat rehabilitasi bahu ROTEX. Aplikasi dirancang untuk informasi produk, registrasi pasien secara mandiri, manajemen dokter-pasien, penjadwalan terapi, jurnal hasil terapi oleh dokter, evaluasi klinis, serta visualisasi progres ROM. Pengoperasian alat dan pengukuran berlangsung pada perangkat fisik; dokter memasukkan hasil secara manual ke website.
+ROTEX Web Platform adalah aplikasi web pendamping alat rehabilitasi bahu ROTEX. Aplikasi dirancang untuk informasi produk, registrasi pasien secara mandiri, manajemen dokter-pasien, penjadwalan terapi, log terapi oleh dokter, evaluasi klinis, serta visualisasi progres ROM. Pengoperasian alat dan pengukuran berlangsung pada perangkat fisik; dokter memasukkan hasil secara manual ke website.
 
 ROTEX secara fisik mendukung latihan fleksi, ekstensi, abduksi dan adduksi, beserta fitur auto height adjustment. Website tidak mengontrol motor, tidak membaca sensor secara live, dan tidak mengelola identitas alat.
 
@@ -27,7 +27,7 @@ ROTEX secara fisik mendukung latihan fleksi, ekstensi, abduksi dan adduksi, bese
 
 | Keputusan | Ketentuan v1.0 |
 | --- | --- |
-| Pengisi jurnal terapi | Dokter saja |
+| Pengisi log terapi | Dokter saja |
 | Registrasi pasien | Pasien dapat mendaftar sendiri dan melakukan verifikasi email |
 | Akses pasien ke catatan dokter | Seluruh isi catatan pada sesi yang telah difinalisasi dapat dibaca oleh pasien terkait |
 | Penjadwalan | Fitur wajib MVP: dokter membuat/mengubah/membatalkan jadwal; pasien melihat jadwal |
@@ -41,7 +41,7 @@ Visi: “Setiap derajat gerak bahu terukur, tercatat, dan terpantau.” Website 
 | Tujuan | Kriteria keberhasilan |
 | --- | --- |
 | Pendaftaran pasien | Pasien berhasil registrasi, verifikasi email, dan login |
-| Pencatatan terapi | Dokter dapat membuat, menyimpan draft, dan memfinalisasi jurnal |
+| Pencatatan terapi | Dokter dapat membuat, menyimpan draf, dan memfinalisasi log terapi |
 | Penjadwalan | Tidak terjadi benturan waktu untuk dokter yang sama |
 | Monitoring | Grafik ROM dapat ditampilkan berdasarkan sisi bahu, gerakan, dan periode |
 | Transparansi hasil | Pasien dapat membaca semua catatan sesi yang sudah final |
@@ -51,7 +51,7 @@ Visi: “Setiap derajat gerak bahu terukur, tercatat, dan terpantau.” Website 
 
 4.1 In Scope
 
-Landing page; profil dan tim pengembang; registrasi pasien; verifikasi email; login tiga role; administrasi akun; penugasan pasien ke dokter; jadwal terapi; jurnal terapi; pengukuran ROM; diagnosis dan evaluasi oleh dokter; finalisasi dan koreksi jurnal; riwayat dan grafik ROM; dashboard pasien; audit log minimum.
+Landing page; profil dan tim pengembang; registrasi pasien; verifikasi email; login tiga role; administrasi akun; penugasan pasien ke dokter; jadwal terapi; log terapi; pengukuran ROM; diagnosis dan evaluasi oleh dokter; finalisasi dan koreksi log terapi; riwayat dan grafik ROM; dashboard pasien; audit log minimum.
 
 4.2 Out of Scope
 
@@ -61,9 +61,9 @@ ID alat, pendaftaran unit hardware, koneksi ESP32/IoT, MQTT, telemetri langsung,
 
 | Role | Tanggung jawab | Batasan |
 | --- | --- | --- |
-| ADMIN | Kelola akun dokter dan pasien, penugasan pasien-dokter, jadwal administratif dan operasional | Tidak menulis/mengubah diagnosis atau jurnal; data klinis tidak terbuka secara default |
-| DOCTOR | Mengatur jadwal, mencatat ROM, jurnal klinis, diagnosis, evaluasi dan finalisasi | Hanya mengakses pasien dalam penugasan yang sah |
-| PATIENT | Registrasi mandiri, melihat jadwal, riwayat, grafik, dan jurnal final miliknya | Tidak mengedit hasil klinis atau melihat jurnal draft |
+| ADMIN | Kelola akun dokter dan pasien, penugasan pasien-dokter, jadwal administratif dan operasional | Tidak menulis/mengubah diagnosis atau log terapi; data klinis tidak terbuka secara default |
+| DOCTOR | Mengatur jadwal, mencatat ROM, log terapi, diagnosis, evaluasi dan finalisasi | Hanya mengakses pasien dalam penugasan yang sah |
+| PATIENT | Registrasi mandiri, melihat jadwal, riwayat, grafik, dan log terapi final miliknya | Tidak mengedit hasil klinis atau melihat draf log terapi |
 
 5.1 Matriks Hak Akses
 
@@ -75,9 +75,9 @@ ID alat, pendaftaran unit hardware, koneksi ESP32/IoT, MQTT, telemetri langsung,
 | Penugasan dokter-pasien | Ya | — | — |
 | Buat/ubah jadwal | Ya (administratif) | Ya | — |
 | Lihat jadwal | Operasional | Pasien terkait | Milik sendiri |
-| Buat/edit jurnal draft | — | Ya | — |
-| Finalisasi jurnal | — | Ya | — |
-| Baca jurnal final | Tidak secara default | Pasien terkait | Milik sendiri |
+| Buat/edit draf log terapi | — | Ya | — |
+| Finalisasi log terapi | — | Ya | — |
+| Baca log terapi final | Tidak secara default | Pasien terkait | Milik sendiri |
 | Grafik ROM | Tidak secara default | Pasien terkait | Milik sendiri |
 
 ## 6. End-to-End User Journey
@@ -92,9 +92,9 @@ Dokter membuat jadwal terapi; pasien melihatnya di dashboard.
 
 Pasien menjalankan sesi rehabilitasi memakai ROTEX fisik di bawah pendampingan sesuai kebutuhan.
 
-Dokter mengisi hasil pengukuran, evaluasi, diagnosis klinis, dan rencana tindak lanjut pada draft jurnal.
+Dokter membuka tindakan pada baris pasien di **Pasien Ditugaskan**. Pasien yang belum memiliki log final memulai Pemeriksaan Awal Bahu. Dokter mencatat keluhan dan penilaian awal, lalu memfinalisasi pemeriksaan sebelum membuat log progres. Pasien yang sudah memiliki log final dapat langsung melanjutkan pencatatan progres.
 
-Dokter memfinalisasi jurnal; seluruh isi jurnal final tersedia untuk pasien tersebut.
+Dokter memfinalisasi log terapi. Pasien dapat melihat informasi sesi, hasil pengukuran, dan catatan dokter.
 
 Pasien melihat riwayat terapi, jadwal mendatang, serta grafik perkembangan ROM.
 
@@ -127,12 +127,12 @@ Pasien melihat riwayat terapi, jadwal mendatang, serta grafik perkembangan ROM.
 | DOC-01 | Melihat daftar pasien dalam penugasan aktif | P0 |
 | DOC-02 | Melihat detail pasien dan riwayat terapi | P0 |
 | DOC-03 | Membuat, reschedule, membatalkan dan menyelesaikan jadwal | P0 |
-| DOC-04 | Membuat dan mengedit jurnal draft | P0 |
+| DOC-04 | Membuat dan mengedit draf log terapi | P0 |
 | DOC-05 | Mencatat banyak pengukuran ROM per sesi | P0 |
 | DOC-06 | Memasukkan pemeriksaan, diagnosis/assessment, respons pasien dan rencana lanjut | P0 |
-| DOC-07 | Finalisasi jurnal; setelah itu dapat dibaca pasien | P0 |
+| DOC-07 | Finalisasi log terapi agar hasil sesi dapat dibaca pasien | P0 |
 | DOC-08 | Monitoring grafik ROM per sisi/gerakan/metode | P0 |
-| DOC-09 | Koreksi jurnal final dengan versi dan alasan | P1 |
+| DOC-09 | Koreksi log terapi final dengan versi dan alasan | P1 |
 
 ## 10. Functional Requirements — Patient
 
@@ -141,9 +141,9 @@ Pasien melihat riwayat terapi, jadwal mendatang, serta grafik perkembangan ROM.
 | PAT-01 | Registrasi akun dan melengkapi profil | P0 |
 | PAT-02 | Melihat status penugasan dokter; empty state bila belum ditugaskan | P0 |
 | PAT-03 | Melihat jadwal mendatang dan riwayat jadwal | P0 |
-| PAT-04 | Membaca semua detail jurnal yang telah difinalisasi | P0 |
+| PAT-04 | Membaca informasi sesi, hasil pengukuran, dan catatan dokter dalam log terapi final | P0 |
 | PAT-05 | Melihat grafik dan histori ROM pribadi | P0 |
-| PAT-06 | Melihat evaluasi, diagnosis, serta rencana tindak lanjut dari jurnal final | P0 |
+| PAT-06 | Melihat evaluasi, diagnosis, serta rencana tindak lanjut dari log terapi final | P0 |
 | PAT-07 | Mengelola data akun pribadi yang diizinkan | P0 |
 
 ## 11. Therapy Scheduling Specification
@@ -161,25 +161,26 @@ Pada MVP dokter membuat jadwal. Pasien melihat informasi jadwal, tanpa booking m
 | notes | Text | Informasi administratif tambahan |
 | createdAt / updatedAt | DateTime | Jejak waktu sistem |
 
-Reschedule dicatat sebagai aksi dalam histori perubahan jadwal, bukan mengharuskan status final terpisah. Status jadwal dan status jurnal tidak saling menggantikan: jadwal dapat COMPLETED meskipun jurnal masih DRAFT.
+Reschedule dicatat dalam histori perubahan jadwal. Status jadwal dan status log terapi berdiri sendiri. Jadwal dapat berstatus COMPLETED saat log terapi masih DRAFT.
 
-## 12. Therapy Journaling Specification
+## 12. Spesifikasi Log Terapi
 
-Satu jurnal mewakili satu sesi rehabilitasi, dapat terhubung ke appointment atau dibuat mandiri untuk sesi yang tidak terjadwal. Di dalamnya terdapat beberapa ROM measurements, karena satu sesi dapat mengevaluasi lebih dari satu gerakan atau sisi bahu.
+Satu log terapi mewakili satu sesi rehabilitasi, dapat terhubung ke jadwal atau dibuat untuk sesi yang tidak terjadwal. Satu sesi dapat mencatat beberapa pengukuran ROM untuk gerakan atau sisi bahu yang diperiksa.
 
-| Bagian jurnal | Data minimal |
+| Bagian log terapi | Data sesi |
 | --- | --- |
 | Identitas sesi | Pasien, dokter, tanggal/waktu, appointment opsional |
 | Pra-terapi | Keluhan dan kondisi awal |
-| Latihan | Mode aktif/pasif, durasi, jumlah repetisi |
+| Pemeriksaan Awal Bahu | Sisi bahu, keluhan utama, awal keluhan, riwayat cedera atau pemicu, aktivitas yang terganggu, temuan pemeriksaan, penilaian atau diagnosis dokter, dan rencana tindak lanjut. Data terapi dan pengukuran ROM dapat dicatat bila tersedia. |
+| Latihan | Mode aktif/pasif, durasi, kecepatan sesuai nilai dan satuan atau tingkat yang dicatat dokter, serta pilihan jenis gerakan fleksi, ekstensi, abduksi, dan adduksi |
 | ROM | Sisi kiri/kanan, fleksi/ekstensi/abduksi/adduksi, nilai derajat, metode pengukuran |
 | Klinis | Skala nyeri jika dinilai, observasi, assessment/diagnosis oleh dokter |
 | Tindak lanjut | Rencana terapi dan catatan pasca-sesi |
 | Status | DRAFT atau FINALIZED; perubahan setelah final masuk revisi |
 
-12.1 Lifecycle Jurnal
+12.1 Status Log Terapi
 
-DRAFT → FINALIZED. Pada status DRAFT hanya dokter berwenang yang dapat melihat/edit. Setelah FINALIZED, pasien terkait dapat membaca semua isi. Apabila ada koreksi, sistem mencatat versi sebelumnya, versi baru, alasan koreksi, author dan timestamp (AMENDMENT). Tidak ada penghapusan diam-diam terhadap jurnal final.
+DRAFT → FINALIZED. Pada status DRAFT hanya dokter berwenang yang dapat melihat dan mengedit. Setelah FINALIZED, pasien terkait dapat membaca informasi sesi, hasil pengukuran, dan catatan dokter. Opsi dan rincian metode pengukuran tampil pada akun dokter. Koreksi menyimpan versi lama dan baru, alasan, penulis, serta waktu perubahan (AMENDMENT).
 
 12.2 Aturan Pengukuran ROM
 
@@ -187,7 +188,7 @@ Nilai disimpan dalam derajat beserta jenis gerakan, sisi bahu, dan metode penguk
 
 ## 13. Progress Monitoring
 
-Dokter dan pasien dapat memfilter grafik menurut rentang tanggal, gerakan, sisi bahu, metode pengukuran, serta mode aktif/pasif jika relevan. Tiap titik grafik merujuk ke jurnal final asalnya. Perubahan awal-ke-akhir ditampilkan dalam derajat sebagai perbandingan deskriptif, bukan diagnosis otomatis atau klaim kesembuhan.
+Dokter dan pasien dapat memfilter grafik menurut rentang tanggal, gerakan, sisi bahu, dan mode aktif/pasif jika relevan. Filter dan rincian metode pengukuran tersedia untuk dokter. Seri ROM tetap dikelompokkan berdasarkan metode agar pengukuran yang berbeda tidak dihubungkan. Tiap titik grafik merujuk ke log terapi final asalnya. Selisih nilai pertama dan terakhir ditampilkan dalam derajat sebagai perbandingan deskriptif.
 
 ## 14. Information Architecture & Routes
 
@@ -197,9 +198,9 @@ Dokter dan pasien dapat memfilter grafik menurut rentang tanggal, gerakan, sisi 
 | Authentication | /login; /register; /verify-email; /forgot-password | Akses akun |
 | Admin | /admin; /admin/doctors; /admin/patients; /admin/assignments; /admin/appointments | Admin dashboard dan pengelolaan |
 | Doctor | /doctor; /doctor/patients; /doctor/appointments; /doctor/journals | Area dokter |
-| Doctor detail | /doctor/patients/[id]; /doctor/journals/[id]; /doctor/patients/[id]/progress | Detail pasien, jurnal, ROM |
+| Doctor detail | /doctor/patients/[id]; /doctor/journals/[id]; /doctor/patients/[id]/progress | Detail pasien, log terapi, ROM |
 | Patient | /patient; /patient/appointments; /patient/history; /patient/progress; /patient/profile | Area pasien |
-| Patient journal | /patient/journals/[id] | Baca catatan final |
+| Patient therapy log | /patient/journals/[id] | Baca log terapi final |
 
 ## 15. Data Model — Conceptual
 
@@ -209,10 +210,11 @@ Dokter dan pasien dapat memfilter grafik menurut rentang tanggal, gerakan, sisi 
 | doctor_profiles | Profil dokter; satu-ke-satu users |
 | patient_profiles | Profil pasien; satu-ke-satu users |
 | patient_assignments | Relasi banyak-ke-banyak historis dokter dan pasien |
-| appointments | Jadwal satu pasien dan dokter; boleh terkait jurnal |
-| therapy_sessions | Satu sesi/jurnal; satu pasien dan dokter; appointment opsional |
+| appointments | Jadwal satu pasien dan dokter dengan log terapi opsional |
+| therapy_sessions | Log satu sesi untuk satu pasien dan dokter, dengan jadwal opsional |
+| therapy_session_movements | Jenis gerakan latihan yang dipilih untuk satu sesi |
 | rom_measurements | Banyak pengukuran dalam satu sesi |
-| journal_revisions | Jejak amendemen jurnal final |
+| journal_revisions | Jejak amendemen log terapi final |
 | audit_logs | Jejak akses/perubahan penting dan aktornya |
 
 UUID digunakan sebagai kunci internal entitas; tidak ada ID perangkat fisik ROTEX pada model MVP.
@@ -223,7 +225,7 @@ UUID digunakan sebagai kunci internal entitas; tidak ada ID perangkat fisik ROTE
 | --- | --- |
 | Security | Hash password, sesi aman, verifikasi email, rate limiting dan server-side authorization |
 | Privacy | Isolasi data pasien dan role-based access; admin tidak dapat membaca konten klinis secara default |
-| Clinical integrity | Audit perubahan, immutable history untuk koreksi jurnal final, timestamp dan author |
+| Clinical integrity | Audit perubahan, riwayat tetap untuk koreksi log terapi final, waktu perubahan dan penulis |
 | Validation | Validasi rentang, unit, relasi pasien-dokter, dan kelengkapan formulir |
 | Accessibility | Navigasi jelas, kontras teks, desain responsif dan input mudah dibaca |
 | Availability | Backup terenkripsi serta prosedur restorasi dan monitoring error |
@@ -253,9 +255,9 @@ Phase 2 — Administration: dashboard, manajemen dokter dan pasien, penugasan pa
 
 Phase 3 — Scheduling: kalender, pembuatan jadwal, pengecekan konflik, reschedule, cancel, tampilan pasien.
 
-Phase 4 — Journaling: formulir sesi, ROM multi-record, diagnosis/evaluasi, draft, finalisasi, koreksi.
+Phase 4 — Log Terapi, formulir sesi, beberapa pengukuran ROM per sesi, diagnosis/evaluasi, draf, finalisasi, dan koreksi.
 
-Phase 5 — Progress Monitoring: grafik per gerakan/sisi, riwayat pasien dan keterbacaan jurnal final.
+Phase 5 — Progress Monitoring, grafik per gerakan/sisi, riwayat pasien, dan keterbacaan log terapi final.
 
 Phase 6 — QA & Deployment: security and authorization tests, backup, UAT serta deployment.
 
@@ -275,13 +277,15 @@ Phase 6 — QA & Deployment: security and authorization tests, backup, UAT serta
 
 ☐ Dokter dapat mencatat banyak ROM measurement dalam satu sesi.
 
-☐ Draft jurnal tidak dapat dilihat oleh pasien.
+☐ Draf log terapi hanya tersedia untuk dokter yang berwenang.
 
-☐ Seluruh isi jurnal final dapat dibaca oleh pasien terkait.
+☐ Pasien tanpa log final menyelesaikan Pemeriksaan Awal Bahu sebelum dokter mencatat log progres. Tindakan pada tabel pasien membuka formulir yang sesuai.
+
+☐ Informasi sesi, hasil pengukuran, dan catatan dokter pada log terapi final dapat dibaca oleh pasien terkait. Rincian metode tersedia pada akun dokter.
 
 ☐ Grafik ROM mengelompokkan data sesuai gerakan, sisi bahu dan metode.
 
-☐ Amendemen jurnal final dapat diaudit.
+☐ Amendemen log terapi final dapat diaudit.
 
 ☐ Manipulasi URL atau API tidak membuka data pasien lain.
 
@@ -289,7 +293,7 @@ Phase 6 — QA & Deployment: security and authorization tests, backup, UAT serta
 
 ## 20. Open Technical Clarifications
 
-Detail berikut tidak mengubah empat keputusan produk yang telah difinalisasi, tetapi perlu dipastikan sebelum implementasi final: kriteria verifikasi relasi pasien-dokter; data profil klinis wajib; lokasi atau fasilitas layanan untuk jadwal; apakah konsultasi pertama harus mempunyai jurnal baseline; kebijakan retensi data dan akses admin pada keadaan darurat; standar pengukuran ROM yang digunakan dokter.
+Detail yang perlu dipastikan mencakup kriteria verifikasi relasi pasien-dokter, data profil klinis wajib, lokasi atau fasilitas layanan untuk jadwal, kebijakan retensi data dan akses admin pada keadaan darurat, dan standar pengukuran ROM yang digunakan dokter.
 
 ## 21. Sources & Assumptions
 

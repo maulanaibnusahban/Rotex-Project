@@ -217,7 +217,12 @@ model TherapySession {
   mode             TherapyMode?
   durationMinutes  Int?                 @db.UnsignedSmallInt
   repetitions      Int?                 @db.UnsignedSmallInt
+  speed            String?              @db.VarChar(80)
+  isInitialAssessment Boolean           @default(false)
   chiefComplaint   String?              @db.Text
+  symptomOnset     String?              @db.VarChar(160)
+  triggerHistory   String?              @db.Text
+  affectedActivities String?            @db.Text
   initialCondition String?              @db.Text
   painScore        Int?                 @db.UnsignedTinyInt
   painScaleMaximum Int?                 @db.UnsignedTinyInt
@@ -234,12 +239,21 @@ model TherapySession {
   doctor           DoctorProfile        @relation(fields: [doctorId], references: [userId], onDelete: Restrict)
   patient          PatientProfile       @relation(fields: [patientId], references: [userId], onDelete: Restrict)
   appointment      Appointment?         @relation(fields: [appointmentId, doctorId, patientId], references: [id, doctorId, patientId], onDelete: Restrict)
+  movements        TherapySessionMovement[]
   measurements     RomMeasurement[]
   revisions        JournalRevision[]
 
   @@unique([appointmentId, doctorId, patientId])
   @@index([doctorId, status, updatedAt])
   @@index([patientId, status, therapyAt])
+}
+
+model TherapySessionMovement {
+  sessionId String         @db.Char(36)
+  movement  MovementType
+  session   TherapySession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@id([sessionId, movement])
 }
 
 model RomMeasurement {

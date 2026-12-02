@@ -42,7 +42,7 @@ npm run build
 
 ## Cakupan tahap awal
 
-Landing page satu halaman, MySQL, registrasi pasien dengan sesi langsung, manajemen akun dokter dan pasien, penugasan, kalender dan histori jadwal, jurnal terapi beserta draf dan koreksi, grafik ROM, serta unduhan laporan PDF. Agenda dan laporan menggunakan WIB. Pemberitahuan privasi perlu ditinjau sebelum penggunaan produksi.
+Landing page satu halaman, MySQL, registrasi pasien dengan sesi langsung, manajemen akun dokter dan pasien, penugasan, kalender dan histori jadwal, log terapi beserta draf dan koreksi, grafik ROM, serta unduhan laporan PDF. Agenda dan laporan menggunakan WIB. Pemberitahuan privasi perlu ditinjau sebelum penggunaan produksi.
 
 Verifikasi email dan pemulihan kata sandi melalui email ditunda pada alur saat ini. Aplikasi dapat dijalankan tanpa konfigurasi SMTP.
 
@@ -55,9 +55,9 @@ Spesifikasi produk ada di [PRD](docs/PRD.md) dan arahan visual di [Design Brief]
 | DoctorProfile, PatientProfile | Profil satu-ke-satu untuk akun dokter dan pasien. Migrasi membuat profil untuk akun yang sudah ada. |
 | PatientAssignment | Riwayat hubungan dokter dan pasien, dengan waktu mulai dan berakhir serta akun yang menugaskan. |
 | Appointment, AppointmentChange | Jadwal dokter dan pasien beserta histori perubahan waktu atau status. |
-| TherapySession, RomMeasurement | Jurnal terapi dengan jadwal opsional, serta beberapa pengukuran ROM per sesi. Jurnal berstatus draft atau final. |
+| TherapySession, TherapySessionMovement, RomMeasurement | Log terapi dengan jadwal opsional, kecepatan, pilihan jenis gerakan, dan beberapa pengukuran ROM per sesi. Log terapi berstatus draf atau final. |
 | JournalRevision, AuditLog | Versi rekam klinis dan jejak tindakan sistem. Dashboard admin membaca aktivitas administratif. |
 
-Dashboard menampilkan data sesuai peran. Dokter dan pasien yang berhak melihat jurnal final dapat mengunduh laporan periode dan filter terpilih. Grafik dan PDF memakai pengelompokan pengukuran yang sama.
+Dashboard menampilkan data sesuai peran. Dokter dan pasien yang berhak melihat log terapi final dapat mengunduh laporan periode dan filter terpilih. Grafik dan PDF memakai pengelompokan pengukuran yang sama. Opsi dan rincian metode pengukuran tampil pada akun dokter.
 
-Langkah awal untuk menguji fitur adalah membuat akun dokter, mendaftarkan pasien, dan menautkan keduanya melalui Penugasan. [Simulasi pasien baru dan kontrol terapi](docs/SIMULASI_ALUR_PASIEN.md) merinci langkah setiap peran dan contoh isian jurnal.
+Langkah awal untuk menguji fitur adalah membuat akun dokter, mendaftarkan pasien, dan menautkan keduanya melalui Penugasan. [Simulasi pasien baru dan kontrol terapi](docs/SIMULASI_ALUR_PASIEN.md) merinci langkah setiap peran dan contoh isian log terapi.

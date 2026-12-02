@@ -1,12 +1,14 @@
 import { JournalStatus, type Prisma } from "@prisma/client";
 import { database } from "@/src/lib/db";
-import { personName } from "./core";
+import { personName, sessionMovements } from "./core";
 import { finalJournalSelect, groupRom, patientScope, type ChartFilters, type ReportActor, type ReportPeriod } from "./progress-data";
 
 const sessionSelect = {
   ...finalJournalSelect,
-  appointmentId: true, shoulderSide: true, durationMinutes: true, repetitions: true, painScore: true, painScaleMaximum: true,
-  chiefComplaint: true, initialCondition: true, observations: true, assessment: true, patientResponse: true, followUpPlan: true, postSessionNotes: true,
+  appointmentId: true, shoulderSide: true, durationMinutes: true, speed: true, movements: sessionMovements,
+  painScore: true, painScaleMaximum: true,
+  isInitialAssessment: true, chiefComplaint: true, symptomOnset: true, triggerHistory: true, affectedActivities: true,
+  initialCondition: true, observations: true, assessment: true, patientResponse: true, followUpPlan: true, postSessionNotes: true,
   version: true,
 } satisfies Prisma.TherapySessionSelect;
 
@@ -22,7 +24,7 @@ export async function readReport(actor: ReportActor, patientId: string, period: 
       select: { startAt: true, endAt: true, status: true, doctor: { select: personName }, journal: { select: { status: true } } },
       orderBy: [{ startAt: "asc" }, { id: "asc" }],
     });
-    return { journals, appointments, series: groupRom(journals, filters) };
+    return { journals, appointments, series: groupRom(journals, filters, actor.role) };
   }, { isolationLevel: "RepeatableRead" });
 }
 export type ReportData = Awaited<ReturnType<typeof readReport>>;

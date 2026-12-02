@@ -31,6 +31,74 @@
   min-width: 0;
 }
 
+.work-assigned-table {
+  table-layout: fixed;
+}
+
+.work-assigned-table :is(th, td) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.work-assigned-table :is(th, td):nth-child(2) {
+  width: 23%;
+}
+
+.work-assigned-table :is(th, td):last-child {
+  width: 40%;
+  text-align: right;
+}
+
+.work-assigned-table .button {
+  max-width: 100%;
+  min-height: 2.25rem;
+  white-space: normal;
+  text-align: center;
+}
+
+.work-intake-options {
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.work-intake-options > .work-subsection {
+  margin-block-start: 0.65rem;
+}
+
+.work-movement-choices {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.work-movement-choices legend {
+  color: var(--heading);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.work-movement-options {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+}
+
+.work-movement-options .checkbox-row {
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.work-movement-options .checkbox-row input {
+  margin: 0;
+}
+
+.work-movement-options .checkbox-row label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
 .work-field :is(select, textarea, input) {
   min-width: 0;
   width: 100%;

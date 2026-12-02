@@ -61,7 +61,7 @@ export default async function PatientPage() {
             hint: firstDoctor ? "Dokter aktif" : "Admin klinik",
           },
           {
-            label: "Jurnal Sesi Tersedia",
+            label: "Log Terapi Tersedia",
             icon: ClipboardList,
             value: data.journalCount,
             hint: "Dapat dibaca penuh",
@@ -130,8 +130,8 @@ export default async function PatientPage() {
       </div>
 
       <DashboardPanel
-        id="jurnal"
-        title="Catatan Jurnal Sesi Terbaru (Finalized)"
+        id="log-terapi"
+        title="Log Terapi Terbaru"
         badge={data.journals.length}
         action={
           <Link className="panel-action-link" href="/patient/history">
@@ -141,7 +141,7 @@ export default async function PatientPage() {
       >
         {data.journals.length === 0 ? (
           <DashboardEmpty>
-            Catatan sesi terapi akan tampil di sini setelah dokter memfinalisasi jurnal pemeriksaan Anda.
+            Log terapi akan tampil di sini setelah difinalisasi oleh dokter.
           </DashboardEmpty>
         ) : (
           <div className="dashboard-table-container">

@@ -24,7 +24,7 @@ const features = [
   },
   {
     icon: ClipboardList,
-    title: "Jurnal Terapi Digital",
+    title: "Log Terapi Digital",
     desc: "Dokter memasukkan hasil pemeriksaan, evaluasi kondisi, dan arahan terapi lanjutan langsung ke catatan sesi pasien.",
   },
   {
@@ -79,12 +79,12 @@ const steps = [
   {
     step: "03",
     title: "Pencatatan Hasil",
-    desc: "Dokter mengukur sudut gerak dan mencatat hasilnya secara manual.",
+    desc: "Dokter mengukur sudut gerak dan mencatat hasilnya.",
   },
   {
     step: "04",
     title: "Evaluasi Dokter",
-    desc: "Dokter menuliskan analisis sesi klinis lalu memfinalisasi jurnal terapi.",
+    desc: "Dokter menuliskan analisis sesi klinis lalu memfinalisasi log terapi.",
   },
   {
     step: "05",
@@ -102,10 +102,12 @@ export function AboutSection() {
       </div>
       <div className="section-copy">
         <p>
-          ROTEX adalah alat rehabilitasi bahu yang dikembangkan di Program Studi Teknik Biomedis Universitas Dian Nuswantoro. Alat ini dirancang untuk memfasilitasi latihan mobilitas sendi sekaligus mendukung pengukuran <i>Range of Motion</i> (ROM).
+          ROTEX adalah alat rehabilitasi bahu yang dikembangkan di Program Studi Teknik Biomedis Universitas Dian Nuswantoro. Alat
+          ini dirancang untuk memfasilitasi latihan mobilitas sendi sekaligus mendukung pengukuran <i>Range of Motion</i> (ROM).
         </p>
         <p>
-          Platform digital pendamping berfungsi menyatukan jadwal terapi, dokumentasi hasil pengukuran, dan catatan evaluasi medis. Pengukuran diinput secara manual oleh dokter penanggung jawab untuk menjamin keabsahan klinis.
+          Platform digital pendamping berfungsi menyatukan jadwal terapi, dokumentasi hasil pengukuran, dan catatan evaluasi
+          medis. Pengukuran diinput secara manual oleh dokter penanggung jawab untuk menjamin keabsahan klinis.
         </p>
       </div>
     </section>
@@ -202,10 +204,11 @@ export function MonitoringSection() {
   return (
     <section className="container section split-section items-center" id="monitoring" aria-labelledby="monitoring-heading">
       <div>
-        <p className="eyebrow">Monitoring &amp; Jurnal</p>
+        <p className="eyebrow">Monitoring &amp; Log Terapi</p>
         <h2 id="monitoring-heading">Catatan dokter mendampingi riwayat gerak bahu</h2>
         <p className="intro-copy">
-          Portal pasien memberi akses langsung terhadap jadwal yang diagendakan, catatan evaluasi dokter, serta histori pengukuran rentang gerak yang telah difinalisasi.
+          Portal pasien memberi akses langsung terhadap jadwal yang diagendakan, catatan evaluasi dokter, serta histori pengukuran
+          rentang gerak yang telah difinalisasi.
         </p>
         <div className="pt-2">
           <Link className="button button-primary" href="/register">
@@ -286,9 +289,7 @@ export function TeamSection() {
         <div className="section-header-compact">
           <p className="eyebrow">Tim Pengembang</p>
           <h2 id="tim-heading">Inovasi Rekayasa Biomedis</h2>
-          <p className="intro-copy">
-            Program Studi S1 Teknik Biomedis, Fakultas Teknik, Universitas Dian Nuswantoro Semarang.
-          </p>
+          <p className="intro-copy">Program Studi S1 Teknik Biomedis, Fakultas Teknik, Universitas Dian Nuswantoro Semarang.</p>
         </div>
 
         <div className="team-cards-grid">

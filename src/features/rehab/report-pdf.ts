@@ -1,6 +1,6 @@
 import PDFDocument from "pdfkit";
 import { AppointmentStatus, JournalStatus } from "@prisma/client";
-import { appointmentLabels, clinicalNotes, methodLabels, modeLabels, movementLabels, sideLabels } from "./clinical-labels";
+import { appointmentLabels, formatSessionMovements, initialAssessmentTitle, logNotes, methodLabels, modeLabels, movementLabels, sideLabels } from "./clinical-labels";
 import { formatDate, formatTime, longDate } from "./core";
 import type { ReportData } from "./report-data";
 import type { ReportPeriod, RomSeries } from "./progress-data";
@@ -14,7 +14,7 @@ const fill = "#edf4f0";
 const number = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 const stamp = (date: Date) => formatDate(date) + " · " + formatTime(date) + " WIB";
 
-export async function createReportPdf(patientName: string, period: ReportPeriod, data: ReportData) {
+export async function createReportPdf(patientName: string, period: ReportPeriod, data: ReportData, showMethods: boolean) {
   const doc = new PDFDocument({
     size: "A4", margin: 44, bufferPages: true,
     info: { Title: "Laporan Terapi ROTEX", Author: "ROTEX" },
@@ -133,21 +133,23 @@ export async function createReportPdf(patientName: string, period: ReportPeriod,
       ? "Selesai · Menunggu hasil" : appointmentLabels[row.status],
   ]), [0.44, 0.31, 0.25]);
 
-  section("Rekap kontrol dan sesi final");
-  if (!data.journals.length) paragraph("Belum ada jurnal final dalam periode ini.");
+  section("Rekap log terapi dan kontrol");
+  if (!data.journals.length) paragraph("Belum ada log terapi final dalam periode ini.");
   for (const row of data.journals) {
     room(95);
     doc.font("Helvetica-Bold").fontSize(12).fillColor(ink).text(longDate(row.therapyAt) + " · " + formatTime(row.therapyAt) + " WIB", left, doc.y);
+    if (row.isInitialAssessment) paragraph(initialAssessmentTitle);
     paragraph(row.doctor.user.name + " · Versi " + row.version + (row.appointmentId ? "" : " · Sesi tanpa jadwal"));
     const session = [
       row.shoulderSide && "Sisi " + sideLabels[row.shoulderSide],
       row.mode && "Mode " + modeLabels[row.mode],
       row.durationMinutes !== null && "Durasi " + row.durationMinutes + " menit",
-      row.repetitions !== null && "Repetisi " + row.repetitions,
+      row.speed && "Kecepatan " + row.speed,
+      row.movements.length > 0 && "Jenis gerakan " + formatSessionMovements(row.movements),
       row.painScore !== null && "Skor nyeri " + row.painScore + " dari " + row.painScaleMaximum,
     ].filter(Boolean);
     if (session.length) paragraph(session.join(" · "));
-    for (const [key, label] of clinicalNotes) {
+    for (const [key, label] of logNotes) {
       const value = row[key];
       if (!value) continue;
       room(44);
@@ -157,11 +159,15 @@ export async function createReportPdf(patientName: string, period: ReportPeriod,
     }
     if (row.measurements.length) {
       doc.moveDown(0.5);
-      table(["Gerakan / sisi", "Nilai", "Metode / mode"], row.measurements.map(measurement => [
-        movementLabels[measurement.movement] + " · " + sideLabels[measurement.shoulderSide],
-        number.format(Number(measurement.degrees)) + "°",
-        [methodLabels[measurement.method], measurement.methodNotes, (measurement.mode ?? row.mode) && modeLabels[(measurement.mode ?? row.mode)!]].filter(Boolean).join(" · "),
-      ]), [0.3, 0.15, 0.55]);
+      table(["Gerakan / sisi", "Nilai", showMethods ? "Metode / mode" : "Mode"], row.measurements.map(measurement => {
+        const mode = measurement.mode ?? row.mode;
+        const modeLabel = mode ? modeLabels[mode] : "";
+        return [
+          movementLabels[measurement.movement] + " · " + sideLabels[measurement.shoulderSide],
+          number.format(Number(measurement.degrees)) + "°",
+          showMethods ? [methodLabels[measurement.method], measurement.methodNotes, modeLabel].filter(Boolean).join(" · ") : modeLabel || "—",
+        ];
+      }), [0.3, 0.15, 0.55]);
     }
     doc.moveDown(0.85);
   }

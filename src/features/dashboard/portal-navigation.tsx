@@ -69,7 +69,7 @@ function getNavigationGroups(role: Role, home: string): NavGroup[] {
         items: [
           { label: "Pasien Ditugaskan", href: `${home}/patients`, icon: UsersRound },
           { label: "Agenda & Kalender", href: `${home}/appointments`, icon: CalendarDays },
-          { label: "Jurnal Terapi & ROM", href: `${home}/journals`, icon: ClipboardList },
+          { label: "Log Terapi", href: `${home}/journals`, icon: ClipboardList },
         ],
       },
       {
@@ -89,7 +89,7 @@ function getNavigationGroups(role: Role, home: string): NavGroup[] {
       title: "Rehabilitasi Saya",
       items: [
         { label: "Jadwal Terapi", href: `${home}/appointments`, icon: CalendarDays },
-        { label: "Riwayat Jurnal", href: `${home}/history`, icon: ClipboardList },
+        { label: "Riwayat Log Terapi", href: `${home}/history`, icon: ClipboardList },
         { label: "Perkembangan ROM", href: `${home}/progress`, icon: Activity },
       ],
     },

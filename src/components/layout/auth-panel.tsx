@@ -8,7 +8,6 @@ export function AuthPanel({ title, description, children }: { title: string; des
       <aside className="auth-aside">
         <Brand />
         <div>
-          <p className="eyebrow">Rotation Therapy Exercise</p>
           <p className="auth-aside-heading">Platform pendamping rehabilitasi bahu</p>
           <p>Untuk pencatatan terapi dan pemantauan rentang gerak.</p>
         </div>

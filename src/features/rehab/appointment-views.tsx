@@ -87,7 +87,7 @@ function RowTable({
                 <span className="dashboard-meta">
                   {results.has(row.id) ? (
                     <Link className="text-link" href={"/patient/journals/" + results.get(row.id)}>
-                      Buka jurnal
+                      Buka log terapi
                     </Link>
                   ) : (
                     "Menunggu hasil"
@@ -358,7 +358,7 @@ export async function AppointmentDetails({ audience, id }: { audience: "ADMIN" |
           {audience === Role.DOCTOR && (row.journal || canEdit || row.status === AppointmentStatus.COMPLETED) && (
             <Link className="button button-primary" href={journalLink}>
               {row.journal?.status === JournalStatus.FINALIZED
-                ? "Baca jurnal final"
+                ? "Baca log terapi final"
                 : row.journal
                   ? "Lanjutkan draf"
                   : "Mulai pemeriksaan"}
@@ -484,7 +484,7 @@ export async function PatientAppointmentDetails({ id }: { id: string }) {
         {result ? (
           <div className="work-form">
             <Link className="text-link" href={"/patient/journals/" + result.id}>
-              Buka jurnal hasil terapi
+              Buka log terapi
             </Link>
           </div>
         ) : (

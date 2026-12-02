@@ -40,8 +40,8 @@ export const auditLabels: Record<AuditAction, string> = {
   ASSIGNMENT_ENDED: "Penugasan diakhiri",
   APPOINTMENT_CREATED: "Jadwal dibuat",
   APPOINTMENT_CHANGED: "Jadwal diubah",
-  JOURNAL_FINALIZED: "Jurnal difinalisasi",
-  JOURNAL_AMENDED: "Jurnal direvisi",
+  JOURNAL_FINALIZED: "Log terapi difinalisasi",
+  JOURNAL_AMENDED: "Log terapi direvisi",
   REPORT_EXPORTED: "Laporan diunduh",
 };
 

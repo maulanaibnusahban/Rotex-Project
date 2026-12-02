@@ -5,7 +5,7 @@ import { database } from "@/src/lib/db";
 import { requireUser } from "@/src/features/auth/session";
 import { DashboardEmpty, DashboardHeading } from "@/src/features/dashboard/sections";
 import { first, formatDate, formatTime, longDate, pageNumber, pageSize, personName, type Query } from "./core";
-import { methodLabels, modeLabels, movementLabels, sideLabels } from "./clinical-labels";
+import { initialAssessmentTitle, methodLabels, modeLabels, movementLabels, sideLabels } from "./clinical-labels";
 import { getFilters, getPeriod, patientScope, readProgress, reportLink, reportSubject, type ChartFilters, type RomSeries } from "./progress-data";
 import { RomChart } from "./rom-chart";
 import { Field } from "./work-form";
@@ -25,12 +25,12 @@ function ChoiceField({ name, label, items, value }: { name: string; label: strin
   </Field>;
 }
 
-function ChartFiltersForm({ query, filters }: { query: Query; filters: ChartFilters }) {
+function ChartFiltersForm({ query, filters, showMethods }: { query: Query; filters: ChartFilters; showMethods: boolean }) {
   return <form className="work-filter" method="get">
     <PeriodFields query={query} />
     <ChoiceField name="movement" label="Gerakan" items={movementLabels} value={filters.movement} />
     <ChoiceField name="side" label="Sisi bahu" items={{ LEFT: sideLabels.LEFT, RIGHT: sideLabels.RIGHT }} value={filters.side} />
-    <ChoiceField name="method" label="Metode" items={methodLabels} value={filters.method} />
+    {showMethods && <ChoiceField name="method" label="Metode" items={methodLabels} value={filters.method} />}
     <ChoiceField name="mode" label="Mode" items={modeLabels} value={filters.mode} />
     <button className="button button-secondary">Terapkan filter</button>
   </form>;
@@ -60,13 +60,13 @@ export async function ProgressPage({ audience, id, query }: { audience: "DOCTOR"
   const patient = await reportSubject(actor, patientId);
   if (!patient) notFound();
   const period = getPeriod(query);
-  const filters = getFilters(query);
+  const filters = getFilters(query, actor.role);
   const groups = period ? await readProgress(actor, patientId, period, filters) : [];
   const journalBase = audience === Role.DOCTOR ? "/doctor/journals/" : "/patient/journals/";
   return <div className="dashboard-overview">
-    <DashboardHeading title="Perkembangan ROM" description={patient.user.name + " · Hasil ukur dari jurnal terapi final."}
+    <DashboardHeading title="Perkembangan ROM" description={patient.user.name + " · Hasil ukur dari log terapi final."}
       action={period ? <a className="button button-primary" href={reportLink(patientId, period, filters)}>Unduh PDF</a> : undefined} />
-    <WorkPanel title="Pilih pengukuran"><ChartFiltersForm query={query} filters={filters} /></WorkPanel>
+    <WorkPanel title="Pilih pengukuran"><ChartFiltersForm query={query} filters={filters} showMethods={actor.role === Role.DOCTOR} /></WorkPanel>
     {!period ? <p className="feedback feedback-error" role="alert">Pilih rentang tanggal yang valid.</p>
       : !groups.length ? <WorkPanel title="Riwayat pengukuran"><DashboardEmpty>Belum ada pengukuran final yang sesuai dengan filter.</DashboardEmpty></WorkPanel>
         : groups.map(series => <SeriesPanel key={series.key} series={series} journalBase={journalBase} />)}
@@ -82,19 +82,20 @@ export async function PatientHistory({ query }: { query: Query }) {
   const [count, rows] = period ? await Promise.all([
     db.therapySession.count({ where }),
     db.therapySession.findMany({ where, orderBy: [{ therapyAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize,
-      select: { id: true, therapyAt: true, doctor: { select: personName }, _count: { select: { measurements: true } } } }),
+      select: { id: true, therapyAt: true, isInitialAssessment: true, doctor: { select: personName }, _count: { select: { measurements: true } } } }),
   ]) : [0, []] as const;
   return <div className="dashboard-overview">
-    <DashboardHeading title="Riwayat terapi saya" description="Buka jurnal yang telah difinalisasi oleh dokter."
+    <DashboardHeading title="Riwayat Log Terapi" description="Buka log terapi yang telah difinalisasi oleh dokter."
       action={period ? <a className="button button-primary" href={reportLink(actor.id, period)}>Unduh PDF</a> : undefined} />
-    <WorkPanel title="Jurnal final">
+    <WorkPanel title="Log terapi final">
       <form className="work-filter" method="get"><PeriodFields query={query} /><button className="button button-secondary">Tampilkan</button></form>
       {!period ? <DashboardEmpty>Pilih rentang tanggal yang valid.</DashboardEmpty>
-        : !rows.length ? <DashboardEmpty>Belum ada jurnal final untuk periode ini.</DashboardEmpty>
+        : !rows.length ? <DashboardEmpty>Belum ada log terapi final untuk periode ini.</DashboardEmpty>
           : <table className="dashboard-table work-table">
             <thead><tr><th scope="col">Tanggal sesi</th><th scope="col">Dokter</th><th scope="col">Jumlah ROM</th></tr></thead>
             <tbody>{rows.map(item => <tr key={item.id}>
-              <td><Link className="text-link" href={"/patient/journals/" + item.id}>{longDate(item.therapyAt)}</Link><span className="dashboard-meta">{formatTime(item.therapyAt)} WIB</span></td>
+              <td><Link className="text-link" href={"/patient/journals/" + item.id}>{longDate(item.therapyAt)}</Link>
+                <span className="dashboard-meta">{formatTime(item.therapyAt)} WIB{item.isInitialAssessment ? " · " + initialAssessmentTitle : ""}</span></td>
               <td>{item.doctor.user.name}</td><td>{item._count.measurements}</td>
             </tr>)}</tbody>
           </table>}
@@ -113,6 +114,6 @@ export async function PatientChartPreview() {
       <p className="work-chart-note">{recent.label}</p>
       <RomChart points={recent.points} journalBase="/patient/journals/" />
       <div className="work-chart-note"><Link className="text-link" href="/patient/progress">Lihat grafik dan tabel</Link></div>
-    </> : <DashboardEmpty>Grafik akan tampil setelah jurnal final memuat pengukuran ROM.</DashboardEmpty>}
+    </> : <DashboardEmpty>Grafik akan tampil setelah log terapi final memuat pengukuran ROM.</DashboardEmpty>}
   </WorkPanel>;
 }

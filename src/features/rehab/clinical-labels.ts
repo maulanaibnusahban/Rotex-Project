@@ -3,6 +3,15 @@ import type { AppointmentStatus, MeasurementMethod, MovementType, SessionShoulde
 export const movementLabels: Record<MovementType, string> = {
   FLEXION: "Fleksi", EXTENSION: "Ekstensi", ABDUCTION: "Abduksi", ADDUCTION: "Adduksi",
 };
+
+export const maxTherapySpeedLength = 80;
+export const maxSymptomOnsetLength = 160;
+export const initialAssessmentTitle = "Pemeriksaan Awal Bahu";
+
+export function formatSessionMovements(rows: { movement: MovementType }[]) {
+  return rows.map(({ movement }) => movementLabels[movement]).join(", ");
+}
+
 export const sideLabels: Record<SessionShoulderSide, string> = { LEFT: "Kiri", RIGHT: "Kanan", BOTH: "Kedua bahu" };
 export const modeLabels: Record<TherapyMode, string> = { ACTIVE: "Aktif", PASSIVE: "Pasif" };
 export const methodLabels: Record<MeasurementMethod, string> = {
@@ -25,3 +34,11 @@ export const clinicalNotes = [
   ["followUpPlan", "Rencana tindak lanjut"],
   ["postSessionNotes", "Catatan setelah sesi"],
 ] as const;
+
+export const shoulderIntakeNotes = [
+  ["symptomOnset", "Sejak kapan keluhan muncul"],
+  ["triggerHistory", "Riwayat cedera atau pemicu keluhan"],
+  ["affectedActivities", "Gerakan atau aktivitas yang terganggu"],
+] as const;
+
+export const logNotes = [clinicalNotes[0], ...shoulderIntakeNotes, ...clinicalNotes.slice(1)] as const;

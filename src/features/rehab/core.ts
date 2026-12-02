@@ -1,7 +1,6 @@
 import { AuditAction, AuditScope, Prisma, Role } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { database } from "@/src/lib/db";
 import { requireUser } from "@/src/features/auth/session";
 
 export type Query = Record<string, string | string[] | undefined>;
@@ -57,6 +56,7 @@ export function pageLink(query: Query, overrides: Record<string, string>) {
 
 export const pageSize = 15;
 export const personName = { user: { select: { id: true, name: true } } } as const;
+export const sessionMovements = { select: { movement: true }, orderBy: { movement: "asc" } } as const;
 
 export function activeAssignment(now = new Date()) {
   return { startedAt: { lte: now }, endedAt: null };
@@ -67,12 +67,6 @@ export function assignedPatient(doctorId: string) {
     user: { role: Role.PATIENT, isActive: true },
     assignments: { some: { doctorId, ...activeAssignment() } },
   } satisfies Prisma.PatientProfileWhereInput;
-}
-
-export async function activeDoctorPatient(doctorId: string, patientId: string) {
-  return database().patientProfile.findFirst({
-    where: { userId: patientId, ...assignedPatient(doctorId) }, select: personName,
-  });
 }
 
 export async function lockUsers(tx: Prisma.TransactionClient, ids: string[]) {

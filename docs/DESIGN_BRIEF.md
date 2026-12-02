@@ -13,7 +13,7 @@ The product consists of:
 4. Doctor dashboard.
 5. Patient dashboard.
 6. Therapy scheduling.
-7. Therapy journaling and clinical assessment.
+7. Therapy logs and clinical assessment.
 8. Range of Motion (ROM) progress visualization.
 
 The website must feel like a real, carefully designed digital healthcare product — not a generic AI-generated dashboard or landing page.
@@ -53,7 +53,7 @@ Prioritize readability, structured data, and practical workflows.
 
 Doctors should be able to quickly locate patients, review their history, record therapy results, and manage appointments.
 
-Patients should easily understand their therapy progress, upcoming appointments, and completed clinical journals.
+Patients should easily understand their therapy progress, upcoming appointments, and finalized therapy logs.
 
 ### Visual Restraint
 
@@ -233,7 +233,7 @@ Explain:
 1. Auto Height Adjustment.
 2. Four Shoulder Movements.
 3. ROM Measurement.
-4. Digital Therapy Journaling.
+4. Digital Therapy Logs.
 5. Progress Monitoring.
 
 Use a combination of product visuals, annotated diagrams, and compact feature blocks.
@@ -260,14 +260,14 @@ Use a simple numbered process:
 2. Patient performs rehabilitation using the ROTEX device.
 3. Doctor records measurement results on the website.
 4. Doctor evaluates the therapy session.
-5. Patient reviews their therapy journal and progress.
+5. Patient reviews their therapy log and progress.
 
 This is a manually documented process. Do not depict automatic device-to-website data synchronization.
 
 ### Digital Monitoring Preview
 
 Present an attractive interface preview showing:
-- Therapy journals.
+- Therapy logs.
 - ROM progress graphs.
 - Therapy schedules.
 - Patient history.
@@ -372,7 +372,7 @@ Tables should support:
 
 Use thin borders, subtle dividers, aligned columns, and clear typography.
 
-Admin does not edit clinical journals or diagnoses.
+Admin access covers administrative work. Doctors edit therapy logs and diagnoses.
 
 ---
 
@@ -385,7 +385,7 @@ This should be the most workflow-oriented area of the application.
 - Overview.
 - Pasien Saya.
 - Jadwal Terapi.
-- Jurnal Terapi.
+- Log Terapi.
 - Monitoring ROM.
 - Profil.
 
@@ -394,7 +394,7 @@ This should be the most workflow-oriented area of the application.
 Display:
 - Total assigned patients.
 - Today's appointments.
-- Draft journals.
+- Draft therapy logs.
 - Recent therapy sessions.
 
 The main area should prioritize today's schedule and patients requiring attention.
@@ -410,7 +410,7 @@ Organize patient information using clear sections or tabs:
 - Evaluasi Klinis.
 - Jadwal.
 
-### Therapy Journaling
+### Therapy Log
 
 Use a structured multi-section form, not one extremely long unorganized form.
 
@@ -428,16 +428,16 @@ For ROM measurements, support:
 - Active/passive mode.
 - Measurement method.
 - ROM value in degrees.
-- Duration.
-- Repetitions.
+
+In the session information, include duration, speed as recorded by the doctor, and the therapy movements performed. Allow selection of flexion, extension, abduction, and adduction.
 
 One therapy session may contain multiple ROM measurements.
 
 Provide clear actions:
 - Simpan Draft.
-- Finalisasi Jurnal.
+- Finalisasi log terapi.
 
-Finalizing a journal makes the entire journal visible to the relevant patient.
+After finalization, the patient can see session information, ROM results, and clinical notes. Measurement methods are shown to doctors.
 
 Show appropriate confirmation before finalization.
 
@@ -502,9 +502,9 @@ Avoid unnecessary medical jargon.
 
 The interface should not make unsupported claims about recovery percentages or automatically label a patient as clinically recovered.
 
-### Therapy Journal Detail
+### Therapy Log Detail
 
-Display all sections of a finalized doctor's journal in a readable format.
+Display the session information, results, and clinical notes of a finalized therapy log in a readable format.
 
 Clearly differentiate:
 - Measurement results.
@@ -512,7 +512,7 @@ Clearly differentiate:
 - Doctor assessments.
 - Follow-up instructions.
 
-Draft journals must not appear in the patient dashboard.
+The patient dashboard shows finalized therapy logs.
 
 ### Empty States
 
@@ -546,7 +546,7 @@ Create reusable components rather than styling each page independently.
 - AppointmentCard
 - AppointmentCalendar
 - PatientCard
-- TherapyJournalForm
+- TherapyLogForm
 - ROMMeasurementFields
 - ROMProgressChart
 - EmptyState
