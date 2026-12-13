@@ -22,30 +22,33 @@ Contoh ini menggunakan pasien, dokter, catatan, dan angka fiktif untuk memeriksa
 2. Pilih **Buat jadwal** dari detail pasien, atau tekan slot jam pada kalender **Hari** atau **Minggu**. Periksa tanggal, jam mulai, jam selesai, dan tambahkan catatan administratif bila diperlukan.
 3. Buka kalender **Hari**, **Minggu**, atau **Bulan** untuk memilih tanggal. Di ponsel, pilih tanggal pada kalender untuk melihat agendanya. Pasien dapat membuka detail janji sendiri dari **Jadwal terapi**.
 4. Jika dokter memiliki jadwal aktif yang bertabrakan, server meminta waktu lain. Dokter atau admin yang berwenang dapat memindahkan jadwal. Jam lama dan baru tercatat di riwayat perubahan.
-5. Di detail janji, dokter memilih **Mulai pemeriksaan**. Formulir membawa pasien, jadwal, tanggal, dan jam yang dipilih. Untuk kunjungan tanpa janji, pilih **Mulai pemeriksaan awal** di kolom **Aksi** pada baris pasien. Setelah kunjungan berlangsung, dokter dapat menandai jadwal **Selesai**.
+5. Di detail janji, dokter memilih **Mulai diagnosis awal**. Formulir membawa pasien, jadwal, tanggal, dan jam yang dipilih. Untuk kunjungan tanpa janji, pilih aksi yang sama di **Pasien Ditugaskan**. Setelah kunjungan berlangsung, dokter dapat menandai jadwal **Selesai**.
 
-## 4. Dokter mengisi Pemeriksaan Awal Bahu
+## 4. Dokter mengisi Diagnosis Awal
 
-Dokter mencatat sisi bahu, keluhan utama, waktu mulai keluhan, riwayat cedera atau pemicu, aktivitas yang terganggu, dan temuan pemeriksaan. Penilaian atau diagnosis dan rencana tindak lanjut diisi oleh dokter. Data latihan dan pengukuran ROM dapat ditambahkan apabila sudah tersedia.
+Dokter mencatat sisi bahu, keluhan utama, waktu mulai keluhan, riwayat cedera atau pemicu, aktivitas yang terganggu, dan temuan pemeriksaan. Dokter lalu mengisi penilaian atau diagnosis dan rencana tindak lanjut.
 
 | Bagian log terapi | Yang dicatat dokter | Contoh isian fiktif |
 | --- | --- | --- |
 | Keluhan utama | Keluhan dengan kata-kata pasien, kegiatan yang terpengaruh, dan informasi awal yang disampaikan. | Pasien melaporkan bahu kiri terasa kaku ketika meraih rak. |
 | Kondisi awal dan hasil pemeriksaan | Riwayat yang relevan dan temuan pemeriksaan dokter. | Keluhan saat menjangkau benda dicatat. Dokter mendokumentasikan gerak yang diperiksa saat kunjungan. |
-| Skor nyeri | Skor dan skala bila penilaian dilakukan. | 4 dari 10, sebagai data contoh. |
-| Informasi latihan | Kecepatan sesuai catatan sesi dan satu atau beberapa jenis gerakan yang dilakukan. | Fleksi dan abduksi, kecepatan tercatat sebagai tingkat 2. |
-| Pengukuran ROM | Gerakan, sisi, sudut, metode, dan mode. Tambahkan baris hanya untuk gerakan yang diperiksa. | Fleksi kiri, 70,25°, sudut handle ROTEX, mode aktif. |
-| Observasi dan respons | Hal yang diamati dokter dan respons pasien selama atau setelah sesi. | Pasien menyampaikan perubahan rasa kaku selama sesi. |
+| Riwayat cedera atau pemicu | Riwayat bahu dan aktivitas saat keluhan mulai terasa. | Keluhan mulai terasa setelah mengangkat barang. |
 | Penilaian atau diagnosis | Penilaian klinis dokter berdasarkan pemeriksaan dan riwayat pasien. Bila belum dapat ditegakkan, dokter dapat mencatat hasil penilaian serta evaluasi lanjutan yang dibutuhkan. | Dokter mencatat temuan awal dan kebutuhan evaluasi pada kunjungan berikutnya. |
 | Rencana tindak lanjut | Hal yang akan ditinjau kembali pada kontrol berikutnya. | Tinjau kembali keluhan dan catat hasil ukur dengan metode yang sama agar dapat dibandingkan. |
 
-Jika pemeriksaan belum selesai, dokter bisa memilih **Simpan draf**, kemudian **Lanjutkan pemeriksaan awal** pada baris pasien. Untuk memfinalisasi, isi sisi bahu, keluhan utama, temuan pemeriksaan, penilaian atau diagnosis, dan rencana tindak lanjut. Setelah **Finalisasi pemeriksaan awal**, tindakan pada baris pasien berubah menjadi **Buat log terapi**. Mode terapi diisi saat memfinalisasi log sesi berikutnya.
+Jika diagnosis belum selesai, dokter bisa memilih **Simpan draf**, kemudian **Lanjutkan diagnosis awal** pada baris pasien. Untuk memfinalisasi, isi sisi bahu, keluhan utama, temuan pemeriksaan, penilaian atau diagnosis, dan rencana tindak lanjut. Setelah **Finalisasi diagnosis awal**, aksi pada baris pasien berubah menjadi **Catat pemeriksaan rutin**.
 
 Status jadwal selesai dikelola terpisah dari finalisasi. Jika catatan final perlu diperbaiki, dokter mengisi alasan koreksi. Catatan versi menyimpan isi sebelum dan sesudah perubahan, penulis, dan waktu.
 
-## 5. Pasien melihat hasil dan mengunduh PDF
+## 5. Dokter mencatat Pemeriksaan Rutin
 
-1. Pada **Riwayat Log Terapi**, pasien membuka log yang sudah final dan melihat informasi sesi, hasil pengukuran ROM, serta catatan dokter. Rincian metode pengukuran tampil pada akun dokter.
-2. Pada kontrol kedua, misalkan dokter mencatat 82,5° dengan gerakan, sisi, metode, dan mode yang sama. Grafik menunjukkan tanggal kedua sesi dan selisih deskriptif +12,25°. Pengukuran dengan metode lain tampil pada grafik terpisah.
+1. Pilih **Catat pemeriksaan rutin** di baris pasien atau detail jadwal. Jika uji pertama berlangsung pada kunjungan diagnosis, keduanya bisa ditautkan ke jadwal yang sama.
+2. Tambahkan satu baris per hasil uji. Pada mode manual, pilih gerakan dan sisi, isi sudut aktual, isi sudut target jika tersedia, lalu pilih metode pengukuran. Pada mode ROTEX, pilih gerakan sebelum menunggu kiriman dan konfirmasi sisi serta kedua sudut yang diterima.
+3. Tambahkan **Catatan perkembangan** bila diperlukan. Simpan sebagai draf atau pilih **Finalisasi pemeriksaan rutin** setelah minimal satu hasil tercatat.
+
+## 6. Pasien melihat hasil dan mengunduh PDF
+
+1. Pada **Riwayat Log Terapi**, pasien membuka **Diagnosis Awal** atau memilih salah satu tanggal di **Pemeriksaan Rutin**. Rincian metode pengukuran tampil pada akun dokter.
+2. Misalkan dokter mencatat fleksi kiri 70,25° pada kontrol pertama dan 82,5° pada kontrol kedua dengan metode dan mode yang sama. Grafik menunjukkan tanggal kedua pemeriksaan dan selisih deskriptif +12,25°.
 3. Di **Perkembangan ROM**, pasien memilih periode, gerakan, sisi bahu, dan mode. Tabel angka menyediakan tautan ke log terapi sumber.
-4. **Unduh PDF** membuat laporan periode terpilih. Isinya rekap jadwal, kontrol dalam log terapi final, catatan dokter, grafik, dan angka pengukuran. Jadwal selesai yang belum memiliki hasil final ditandai **Menunggu hasil**. Setiap unduhan dicatat di audit log.
+4. **Unduh PDF** membuat laporan periode terpilih. Isinya rekap jadwal, diagnosis awal yang tercatat dalam periode itu, hasil pemeriksaan rutin, catatan dokter, dan grafik sudut aktual. Jadwal selesai yang belum memiliki hasil final ditandai **Menunggu hasil**. Setiap unduhan dicatat di audit log.

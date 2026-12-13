@@ -21,7 +21,8 @@ export async function readReport(actor: ReportActor, patientId: string, period: 
     });
     const appointments = await tx.appointment.findMany({
       where: { ...scope, startAt: { gte: period.start, lt: period.end } },
-      select: { startAt: true, endAt: true, status: true, doctor: { select: personName }, journal: { select: { status: true } } },
+      select: { startAt: true, endAt: true, status: true, doctor: { select: personName },
+        _count: { select: { journals: { where: { status: JournalStatus.FINALIZED } } } } },
       orderBy: [{ startAt: "asc" }, { id: "asc" }],
     });
     return { journals, appointments, series: groupRom(journals, filters, actor.role) };

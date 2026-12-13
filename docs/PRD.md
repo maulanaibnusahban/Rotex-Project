@@ -12,16 +12,16 @@ Website Manajemen Rehabilitasi Bahu, Log Terapi, dan Monitoring Range of Motion 
 | Tanggal | 20 November 2026 |
 | Status | Baseline product requirements untuk perancangan UI/UX dan pengembangan |
 | Peran pengguna | Administrator, Dokter, Pasien |
-| Model integrasi | Pencatatan manual; tanpa integrasi langsung ke perangkat ROTEX |
+| Model integrasi | Pencatatan klinis manual dan penerimaan hasil uji ROTEX melalui MQTT setelah pengiriman oleh operator |
 | Dasar referensi | Proposal ROTEX E100 Revisi 02, 10 November 2026; keputusan produk pengguna |
 
 Dokumen kerja pengembangan website. Istilah “final” merujuk pada empat keputusan scope produk yang telah ditetapkan; rincian teknis masih dapat diperbaiki melalui proses change control.
 
 ## 1. Executive Summary
 
-ROTEX Web Platform adalah aplikasi web pendamping alat rehabilitasi bahu ROTEX. Aplikasi dirancang untuk informasi produk, registrasi pasien secara mandiri, manajemen dokter-pasien, penjadwalan terapi, log terapi oleh dokter, evaluasi klinis, serta visualisasi progres ROM. Pengoperasian alat dan pengukuran berlangsung pada perangkat fisik; dokter memasukkan hasil secara manual ke website.
+ROTEX Web Platform adalah aplikasi web pendamping alat rehabilitasi bahu ROTEX. Aplikasi dirancang untuk informasi produk, registrasi pasien secara mandiri, manajemen dokter-pasien, penjadwalan terapi, log terapi oleh dokter, evaluasi klinis, serta visualisasi progres ROM. Pengoperasian alat dan pengukuran berlangsung pada perangkat fisik. Dokter mengisi catatan klinis dan mengonfirmasi hasil uji yang dikirim melalui MQTT sebelum menyimpan log.
 
-ROTEX secara fisik mendukung latihan fleksi, ekstensi, abduksi dan adduksi, beserta fitur auto height adjustment. Website tidak mengontrol motor, tidak membaca sensor secara live, dan tidak mengelola identitas alat.
+ROTEX secara fisik mendukung latihan fleksi, ekstensi, abduksi dan adduksi, beserta fitur auto height adjustment. Website menerima hasil uji dari topik perangkat yang terdaftar. Pengoperasian alat dan pengambilan data sensor berlangsung pada perangkat fisik.
 
 ## 2. Keputusan Produk Final
 
@@ -55,7 +55,7 @@ Landing page; profil dan tim pengembang; registrasi pasien; verifikasi email; lo
 
 4.2 Out of Scope
 
-ID alat, pendaftaran unit hardware, koneksi ESP32/IoT, MQTT, telemetri langsung, remote control atau perubahan tinggi alat lewat website, video consultation, pembayaran, diagnosis AI, dan booking mandiri pasien pada MVP.
+Inventaris atau pendaftaran unit hardware, telemetri langsung, kendali jarak jauh perangkat, video consultation, pembayaran, diagnosis AI, dan booking mandiri pasien pada MVP.
 
 ## 5. User Roles & Access
 
@@ -92,7 +92,7 @@ Dokter membuat jadwal terapi; pasien melihatnya di dashboard.
 
 Pasien menjalankan sesi rehabilitasi memakai ROTEX fisik di bawah pendampingan sesuai kebutuhan.
 
-Dokter membuka tindakan pada baris pasien di **Pasien Ditugaskan**. Pasien yang belum memiliki log final memulai Pemeriksaan Awal Bahu. Dokter mencatat keluhan dan penilaian awal, lalu memfinalisasi pemeriksaan sebelum membuat log progres. Pasien yang sudah memiliki log final dapat langsung melanjutkan pencatatan progres.
+Dokter membuka tindakan pada baris pasien di **Pasien Ditugaskan** atau dari detail jadwal. Pasien baru menjalani **Diagnosis Awal**. Dokter memfinalisasinya sebelum mencatat **Pemeriksaan Rutin**. Satu jadwal dapat menautkan satu catatan dari setiap jenis, termasuk saat uji pertama dilakukan pada hari diagnosis. Pasien dengan log final lama dapat melanjutkan pemeriksaan rutin dan mencatat diagnosis awal melalui detail pasien bila belum tersedia.
 
 Dokter memfinalisasi log terapi. Pasien dapat melihat informasi sesi, hasil pengukuran, dan catatan dokter.
 
@@ -165,17 +165,15 @@ Reschedule dicatat dalam histori perubahan jadwal. Status jadwal dan status log 
 
 ## 12. Spesifikasi Log Terapi
 
-Satu log terapi mewakili satu sesi rehabilitasi, dapat terhubung ke jadwal atau dibuat untuk sesi yang tidak terjadwal. Satu sesi dapat mencatat beberapa pengukuran ROM untuk gerakan atau sisi bahu yang diperiksa.
+Log terapi mencakup **Diagnosis Awal** dan **Pemeriksaan Rutin**. Diagnosis awal menjadi catatan dasar pasien. Setiap pemeriksaan rutin mencatat satu kunjungan dan dapat memuat beberapa hasil uji. Kedua catatan dapat dibuat dari jadwal atau diisi untuk kunjungan tanpa jadwal.
 
 | Bagian log terapi | Data sesi |
 | --- | --- |
 | Identitas sesi | Pasien, dokter, tanggal/waktu, appointment opsional |
-| Pra-terapi | Keluhan dan kondisi awal |
-| Pemeriksaan Awal Bahu | Sisi bahu, keluhan utama, awal keluhan, riwayat cedera atau pemicu, aktivitas yang terganggu, temuan pemeriksaan, penilaian atau diagnosis dokter, dan rencana tindak lanjut. Data terapi dan pengukuran ROM dapat dicatat bila tersedia. |
-| Latihan | Mode aktif/pasif, durasi, kecepatan sesuai nilai dan satuan atau tingkat yang dicatat dokter, serta pilihan jenis gerakan fleksi, ekstensi, abduksi, dan adduksi |
-| ROM | Sisi kiri/kanan, fleksi/ekstensi/abduksi/adduksi, nilai derajat, metode pengukuran |
-| Klinis | Skala nyeri jika dinilai, observasi, assessment/diagnosis oleh dokter |
-| Tindak lanjut | Rencana terapi dan catatan pasca-sesi |
+| Diagnosis awal | Sisi bahu, keluhan utama, awal keluhan, riwayat cedera atau pemicu, aktivitas yang terganggu, temuan pemeriksaan, penilaian atau diagnosis dokter, dan rencana tindak lanjut. |
+| Pemeriksaan rutin | Tanggal dan jam pemeriksaan, minimal satu hasil uji saat finalisasi, dan catatan perkembangan opsional. Mode aktif/pasif, durasi, dan kecepatan dapat dicatat bila relevan. |
+| Hasil uji manual | Sisi bahu, gerakan fleksi/ekstensi/abduksi/adduksi, sudut aktual, sudut target jika ada, dan metode pengukuran. Sudut disimpan dalam derajat. |
+| Hasil uji ROTEX | Dokter memilih jenis gerakan sebelum menunggu kiriman. Hasil Pasif memuat sisi bahu, sudut target, sudut aktual, dan selisih sudut. Hasil Aktif memuat sisi bahu, ROM maksimum, sudut akhir, dan target bila tersedia. Dokter mengonfirmasi hasil sebelum masuk ke catatan sesi. |
 | Status | DRAFT atau FINALIZED; perubahan setelah final masuk revisi |
 
 12.1 Status Log Terapi
@@ -188,7 +186,7 @@ Nilai disimpan dalam derajat beserta jenis gerakan, sisi bahu, dan metode penguk
 
 ## 13. Progress Monitoring
 
-Dokter dan pasien dapat memfilter grafik menurut rentang tanggal, gerakan, sisi bahu, dan mode aktif/pasif jika relevan. Filter dan rincian metode pengukuran tersedia untuk dokter. Seri ROM tetap dikelompokkan berdasarkan metode agar pengukuran yang berbeda tidak dihubungkan. Tiap titik grafik merujuk ke log terapi final asalnya. Selisih nilai pertama dan terakhir ditampilkan dalam derajat sebagai perbandingan deskriptif.
+Dokter dan pasien dapat memfilter grafik menurut rentang tanggal, gerakan, sisi bahu, dan mode aktif/pasif jika relevan. Filter dan rincian metode pengukuran tersedia untuk dokter. Grafik memakai sudut aktual dan mengelompokkan hasil sejenis berdasarkan gerakan, sisi bahu, metode, dan mode. Seri hasil kiriman ROTEX tersendiri. Hasil ROTEX lama tanpa jenis gerakan tetap dapat dibaca di catatan kunjungan. Tiap titik grafik merujuk ke catatan final asalnya. Selisih nilai pertama dan terakhir ditampilkan dalam derajat sebagai perbandingan deskriptif.
 
 ## 14. Information Architecture & Routes
 
@@ -214,10 +212,13 @@ Dokter dan pasien dapat memfilter grafik menurut rentang tanggal, gerakan, sisi 
 | therapy_sessions | Log satu sesi untuk satu pasien dan dokter, dengan jadwal opsional |
 | therapy_session_movements | Jenis gerakan latihan yang dipilih untuk satu sesi |
 | rom_measurements | Banyak pengukuran dalam satu sesi |
+| RotexDevice | Daftar perangkat aktif beserta topik MQTT hasil masing-masing |
+| RotexTestResult | Hasil per perangkat dan `resultId`, dengan relasi sesi setelah dokter mengonfirmasi |
+| RotexResultConflict | Catatan hash dan waktu ketika ID hasil yang sama membawa payload berbeda |
 | journal_revisions | Jejak amendemen log terapi final |
 | audit_logs | Jejak akses/perubahan penting dan aktornya |
 
-UUID digunakan sebagai kunci internal entitas; tidak ada ID perangkat fisik ROTEX pada model MVP.
+UUID digunakan sebagai kunci internal hasil klinis. Identitas perangkat pada topik dan `resultId` firmware bersama-sama menentukan keunikan hasil ROTEX.
 
 ## 16. Non-Functional Requirements
 
@@ -279,7 +280,7 @@ Phase 6 — QA & Deployment: security and authorization tests, backup, UAT serta
 
 ☐ Draf log terapi hanya tersedia untuk dokter yang berwenang.
 
-☐ Pasien tanpa log final menyelesaikan Pemeriksaan Awal Bahu sebelum dokter mencatat log progres. Tindakan pada tabel pasien membuka formulir yang sesuai.
+☐ Pasien baru menyelesaikan Diagnosis Awal sebelum dokter mencatat Pemeriksaan Rutin. Tindakan pada tabel pasien dan detail jadwal membuka formulir yang sesuai.
 
 ☐ Informasi sesi, hasil pengukuran, dan catatan dokter pada log terapi final dapat dibaca oleh pasien terkait. Rincian metode tersedia pada akun dokter.
 

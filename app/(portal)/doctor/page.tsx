@@ -10,6 +10,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { formatDate, getDoctorOverview } from "@/src/features/dashboard/overview";
+import { clinicalRecordTitle } from "@/src/features/rehab/clinical-labels";
 import {
   AppointmentPreview,
   DashboardEmpty,
@@ -165,6 +166,7 @@ export default async function DoctorPage() {
                       <strong className="table-person-name">
                         {draft.patient.user.name}
                       </strong>
+                      <span className="dashboard-meta">{clinicalRecordTitle(draft.isInitialAssessment)}</span>
                     </td>
                     <td>
                       <time dateTime={draft.therapyAt.toISOString()}>

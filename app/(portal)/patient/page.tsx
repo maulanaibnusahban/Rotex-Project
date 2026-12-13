@@ -19,6 +19,7 @@ import {
   DashboardPanel,
 } from "@/src/features/dashboard/sections";
 import { PatientChartPreview } from "@/src/features/rehab/progress-views";
+import { clinicalRecordTitle } from "@/src/features/rehab/clinical-labels";
 
 export const metadata: Metadata = { title: "Dashboard Pasien" };
 
@@ -150,7 +151,7 @@ export default async function PatientPage() {
                 <tr>
                   <th scope="col">Tanggal Sesi Terapi</th>
                   <th scope="col">Dokter Pemeriksa</th>
-                  <th scope="col">Pengukuran ROM</th>
+                  <th scope="col">Hasil uji</th>
                   <th scope="col">Status Catatan</th>
                   <th scope="col" className="text-right">Tindakan</th>
                 </tr>
@@ -162,12 +163,13 @@ export default async function PatientPage() {
                       <strong className="table-time-primary">
                         {formatDate(journal.therapyAt)}
                       </strong>
+                      <span className="dashboard-meta">{clinicalRecordTitle(journal.isInitialAssessment)}</span>
                     </td>
                     <td>dr. {journal.doctor.user.name}</td>
                     <td>
                       <span className="measurement-count-badge">
                         <Activity size={13} aria-hidden="true" />
-                        {journal._count.measurements} Gerakan
+                        {journal._count.measurements + journal._count.rotexResults}
                       </span>
                     </td>
                     <td>

@@ -1,9 +1,10 @@
 import PDFDocument from "pdfkit";
-import { AppointmentStatus, JournalStatus } from "@prisma/client";
-import { appointmentLabels, formatSessionMovements, initialAssessmentTitle, logNotes, methodLabels, modeLabels, movementLabels, sideLabels } from "./clinical-labels";
+import { AppointmentStatus } from "@prisma/client";
+import { appointmentLabels, formatAngle, formatSessionMovements, initialAssessmentTitle, logNotes, modeLabels, movementLabels, rotexAngleDetails, sideLabels } from "./clinical-labels";
 import { formatDate, formatTime, longDate } from "./core";
 import type { ReportData } from "./report-data";
 import type { ReportPeriod, RomSeries } from "./progress-data";
+import { resultMethodLabels, sessionTestResults } from "./exam-results";
 
 const ink = "#152b30";
 const muted = "#435760";
@@ -88,7 +89,7 @@ export async function createReportPdf(patientName: string, period: ReportPeriod,
     const upper = Math.ceil(max / 5) * 5 + 5;
     const x = (value: number) => plotLeft + (last.timestamp === first.timestamp ? plotWidth / 2 : (value - first.timestamp) / (last.timestamp - first.timestamp) * plotWidth);
     const y = (value: number) => top + height - (value - lower) / (upper - lower) * height;
-    doc.font("Helvetica").fontSize(8).fillColor(muted).text("ROM (°)", left, top - 12, { lineBreak: false });
+    doc.font("Helvetica").fontSize(8).fillColor(muted).text("Sudut (°)", left, top - 12, { lineBreak: false });
     for (let i = 0; i <= 4; i++) {
       const value = lower + (upper - lower) * i / 4;
       const horizontal = y(value);
@@ -111,9 +112,9 @@ export async function createReportPdf(patientName: string, period: ReportPeriod,
       const delta = last.degrees - first.degrees;
       paragraph("Selisih pengukuran awal dan terakhir " + (delta > 0 ? "+" : "") + number.format(delta) + "°.");
     }
-    table(["Tanggal sesi (WIB)", "Nilai", "Dokter"], series.points.map(point => [
-      stamp(new Date(point.timestamp)), number.format(point.degrees) + "°", point.doctor,
-    ]), [0.42, 0.17, 0.41]);
+    table(["Tanggal pemeriksaan (WIB)", "Sudut aktual", "Dokter"], series.points.map(point => [
+      stamp(new Date(point.timestamp)), formatAngle(point.degrees) + "°", point.doctor,
+    ]), [0.42, 0.21, 0.37]);
   }
 
   doc.font("Helvetica-Bold").fontSize(12).fillColor(green).text("ROTEX", left);
@@ -127,19 +128,16 @@ export async function createReportPdf(patientName: string, period: ReportPeriod,
   section("Rekap jadwal terapi");
   if (!data.appointments.length) paragraph("Belum ada jadwal dalam periode ini.");
   else table(["Tanggal dan waktu (WIB)", "Dokter", "Status"], data.appointments.map(row => [
-    stamp(row.startAt) + " – " + (formatDate(row.startAt) === formatDate(row.endAt) ? formatTime(row.endAt) : stamp(row.endAt)),
+    stamp(row.startAt) + " - " + (formatDate(row.startAt) === formatDate(row.endAt) ? formatTime(row.endAt) : stamp(row.endAt)),
     row.doctor.user.name,
-    row.status === AppointmentStatus.COMPLETED && row.journal?.status !== JournalStatus.FINALIZED
+    row.status === AppointmentStatus.COMPLETED && row._count.journals === 0
       ? "Selesai · Menunggu hasil" : appointmentLabels[row.status],
   ]), [0.44, 0.31, 0.25]);
 
-  section("Rekap log terapi dan kontrol");
-  if (!data.journals.length) paragraph("Belum ada log terapi final dalam periode ini.");
-  for (const row of data.journals) {
+  function drawRecord(row: ReportData["journals"][number]) {
     room(95);
     doc.font("Helvetica-Bold").fontSize(12).fillColor(ink).text(longDate(row.therapyAt) + " · " + formatTime(row.therapyAt) + " WIB", left, doc.y);
-    if (row.isInitialAssessment) paragraph(initialAssessmentTitle);
-    paragraph(row.doctor.user.name + " · Versi " + row.version + (row.appointmentId ? "" : " · Sesi tanpa jadwal"));
+    paragraph(row.doctor.user.name + " · Versi " + row.version + (row.appointmentId ? "" : " · Pemeriksaan tanpa jadwal"));
     const session = [
       row.shoulderSide && "Sisi " + sideLabels[row.shoulderSide],
       row.mode && "Mode " + modeLabels[row.mode],
@@ -154,23 +152,44 @@ export async function createReportPdf(patientName: string, period: ReportPeriod,
       if (!value) continue;
       room(44);
       doc.moveDown(0.25);
-      doc.font("Helvetica-Bold").fontSize(10).fillColor(ink).text(label, left);
+      doc.font("Helvetica-Bold").fontSize(10).fillColor(ink).text(key === "postSessionNotes" && !row.isInitialAssessment ? "Catatan perkembangan" : label, left);
       paragraph(value);
     }
-    if (row.measurements.length) {
+    const results = sessionTestResults(row);
+    const manual = results.filter(result => result.receivedAt === null);
+    const rotex = results.filter(result => result.receivedAt !== null);
+    if (manual.length) {
       doc.moveDown(0.5);
-      table(["Gerakan / sisi", "Nilai", showMethods ? "Metode / mode" : "Mode"], row.measurements.map(measurement => {
-        const mode = measurement.mode ?? row.mode;
-        const modeLabel = mode ? modeLabels[mode] : "";
+      table(["Gerakan / sisi", "Sudut target", "Sudut aktual", showMethods ? "Metode / mode" : "Mode"], manual.map(result => {
+        const modeLabel = result.mode ? modeLabels[result.mode] : "";
         return [
-          movementLabels[measurement.movement] + " · " + sideLabels[measurement.shoulderSide],
-          number.format(Number(measurement.degrees)) + "°",
-          showMethods ? [methodLabels[measurement.method], measurement.methodNotes, modeLabel].filter(Boolean).join(" · ") : modeLabel || "—",
+          (result.movement ? movementLabels[result.movement] : "Gerakan belum dicatat") + " · " + sideLabels[result.shoulderSide],
+          result.targetAngle === null ? "-" : formatAngle(result.targetAngle) + "°",
+          formatAngle(result.actualAngle) + "°",
+          (showMethods ? [resultMethodLabels[result.method], result.methodNotes, modeLabel].filter(Boolean).join(" · ") : modeLabel) || "-",
         ];
-      }), [0.3, 0.15, 0.55]);
+      }), [0.3, 0.19, 0.19, 0.32]);
+    }
+    if (rotex.length) {
+      doc.moveDown(0.5);
+      table(["Gerakan / sisi", "Mode terapi", "Hasil uji", "Diterima (WIB)"], rotex.map(result => [
+        (result.movement ? movementLabels[result.movement] : "Gerakan belum dicatat") + " · " + sideLabels[result.shoulderSide],
+        modeLabels[result.mode] + (showMethods ? "\n" + resultMethodLabels[result.method] : ""),
+        rotexAngleDetails(result).map(({ label, value }) => label + " " + value).join("\n"),
+        stamp(result.receivedAt),
+      ]), [0.22, 0.17, 0.34, 0.27]);
     }
     doc.moveDown(0.85);
   }
+  const diagnoses = data.journals.filter(row => row.isInitialAssessment);
+  if (diagnoses.length) {
+    section(initialAssessmentTitle);
+    diagnoses.forEach(drawRecord);
+  }
+  section("Rekap pemeriksaan rutin");
+  const exams = data.journals.filter(row => !row.isInitialAssessment);
+  if (!exams.length) paragraph("Belum ada pemeriksaan rutin final dalam periode ini.");
+  exams.forEach(drawRecord);
 
   section("Grafik perkembangan ROM");
   if (!data.series.length) paragraph("Belum ada pengukuran final yang sesuai dengan filter.");

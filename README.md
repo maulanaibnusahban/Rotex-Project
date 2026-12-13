@@ -1,6 +1,6 @@
 # ROTEX Web Platform
 
-Pendamping alat rehabilitasi bahu ROTEX. Dokter memasukkan hasil terapi secara manual.
+Pendamping alat rehabilitasi bahu ROTEX. Dokter mencatat hasil terapi secara manual dan dapat meninjau hasil uji yang dikirim ROTEX.
 
 ## Menjalankan proyek
 
@@ -61,3 +61,16 @@ Spesifikasi produk ada di [PRD](docs/PRD.md) dan arahan visual di [Design Brief]
 Dashboard menampilkan data sesuai peran. Dokter dan pasien yang berhak melihat log terapi final dapat mengunduh laporan periode dan filter terpilih. Grafik dan PDF memakai pengelompokan pengukuran yang sama. Opsi dan rincian metode pengukuran tampil pada akun dokter.
 
 Langkah awal untuk menguji fitur adalah membuat akun dokter, mendaftarkan pasien, dan menautkan keduanya melalui Penugasan. [Simulasi pasien baru dan kontrol terapi](docs/SIMULASI_ALUR_PASIEN.md) merinci langkah setiap peran dan contoh isian log terapi.
+
+## Hasil uji ROTEX melalui MQTT
+
+Jalankan `npm ci` dan `npm run db:migrate`, lalu mulai ulang server Next.js setelah build selesai. Subscriber Node.js berjalan saat dokter menunggu. Deployment perlu mengizinkan koneksi WSS keluar dan meneruskan respons streaming sampai dua menit tanpa buffering. Semua replika aplikasi memakai database dan `ROTEX_RECEIPT_SECRET` yang sama.
+
+| Variabel server | Nilai |
+| --- | --- |
+| `ROTEX_MQTT_URL` | `wss://mqtt.cemti.id:443/mqtt`. Kosongkan untuk menonaktifkan penerimaan. |
+| `ROTEX_MQTT_TOPIC` | `rotex/rotex-001/result` untuk unit saat ini. Format `rotex/<device-id>/result` dan pasangan ID serta topik harus terdaftar aktif dalam `RotexDevice`. |
+| `ROTEX_MQTT_USERNAME`, `ROTEX_MQTT_PASSWORD` | Akun subscriber dengan izin baca pada topik unit. Berikan izin publish eksklusif ke akun perangkat untuk topik hasilnya. Akun anonim cocok untuk broker uji terisolasi. |
+| `ROTEX_RECEIPT_SECRET` | Kunci acak 64 digit heksadesimal. Buat dengan `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. |
+
+Firmware V18.1 dapat mengirim hasil Aktif atau Pasif dengan ID pengukuran yang sama saat resend. Database menyimpan satu hasil untuk setiap pasangan perangkat dan ID. Dokter memilih gerakan, meninjau hasil, dan mengonfirmasinya pada formulir pemeriksaan yang menerima hasil. Prosedur migrasi, uji simulator, dan rancangan Application ACK tersedia di [Panduan integrasi ROTEX V18.1](docs/ROTEX_MQTT_V181.md).

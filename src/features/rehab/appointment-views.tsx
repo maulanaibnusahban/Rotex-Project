@@ -25,7 +25,8 @@ import { changeAppointmentStatus, createAppointment, rescheduleAppointment } fro
 import { AppointmentCalendar, appointmentHref, intervalLabel, newAppointmentHref } from "./appointment-calendar";
 import { AppointmentFields } from "./appointment-fields";
 import { addDays, calendarRange } from "./calendar";
-import { appointmentLabels } from "./clinical-labels";
+import { appointmentLabels, clinicalRecordTitle } from "./clinical-labels";
+import { appointmentRecordLinks, clinicalRecordLinkSelect, logWorkflowSelect } from "./journal-flow";
 import { Field, WorkForm } from "./work-form";
 import { Pagination, WorkPanel } from "./view";
 
@@ -38,6 +39,7 @@ const appointmentSelect = {
   patient: { select: personName },
 } satisfies Prisma.AppointmentSelect;
 type AppointmentItem = Prisma.AppointmentGetPayload<{ select: typeof appointmentSelect }>;
+type FinalResultLink = { id: string; isInitialAssessment: boolean };
 
 function Status({ value }: { value: AppointmentStatus }) {
   return (
@@ -55,7 +57,7 @@ function RowTable({
 }: {
   rows: AppointmentItem[];
   audience: Role;
-  results: Map<string, string>;
+  results: Map<string, FinalResultLink[]>;
   empty: string;
 }) {
   if (!rows.length) return <DashboardEmpty>{empty}</DashboardEmpty>;
@@ -85,13 +87,9 @@ function RowTable({
               <Status value={row.status} />
               {audience === Role.PATIENT && row.status === AppointmentStatus.COMPLETED && (
                 <span className="dashboard-meta">
-                  {results.has(row.id) ? (
-                    <Link className="text-link" href={"/patient/journals/" + results.get(row.id)}>
-                      Buka log terapi
-                    </Link>
-                  ) : (
-                    "Menunggu hasil"
-                  )}
+                  {results.get(row.id)?.map(result => <span className="dashboard-meta" key={result.id}>
+                    <Link className="text-link" href={"/patient/journals/" + result.id}>{clinicalRecordTitle(result.isInitialAssessment)}</Link>
+                  </span>) ?? "Menunggu hasil"}
                 </span>
               )}
             </td>
@@ -143,10 +141,16 @@ export async function Schedule({ audience, query }: { audience: Role; query: Que
     audience === Role.PATIENT && done.length
       ? await db.therapySession.findMany({
           where: { patientId: user.id, appointmentId: { in: done }, status: JournalStatus.FINALIZED },
-          select: { appointmentId: true, id: true },
+          select: { appointmentId: true, id: true, isInitialAssessment: true }, orderBy: { isInitialAssessment: "desc" },
         })
       : [];
-  const results = new Map(finalResults.flatMap((row) => (row.appointmentId ? [[row.appointmentId, row.id] as const] : [])));
+  const results = new Map<string, FinalResultLink[]>();
+  for (const row of finalResults) {
+    if (!row.appointmentId) continue;
+    const links = results.get(row.appointmentId) ?? [];
+    links.push({ id: row.id, isInitialAssessment: row.isInitialAssessment });
+    results.set(row.appointmentId, links);
+  }
   return (
     <div className="dashboard-overview">
       <DashboardHeading
@@ -288,7 +292,8 @@ export async function NewAppointment({ audience, query }: { audience: "ADMIN" | 
 export async function AppointmentDetails({ audience, id }: { audience: "ADMIN" | "DOCTOR"; id: string }) {
   const actor = await requireUser(audience);
   if (!idField.safeParse(id).success) notFound();
-  const row = await database().appointment.findFirst({
+  const db = database();
+  const row = await db.appointment.findFirst({
     where: { id, ...(audience === Role.DOCTOR ? { doctorId: actor.id, patient: assignedPatient(actor.id) } : {}) },
     select: {
       ...appointmentSelect,
@@ -298,15 +303,17 @@ export async function AppointmentDetails({ audience, id }: { audience: "ADMIN" |
         orderBy: { createdAt: "desc" },
         select: { id: true, type: true, before: true, after: true, createdAt: true, actor: { select: { name: true } } },
       },
-      ...(audience === Role.DOCTOR ? { journal: { select: { id: true, status: true } } } : {}),
+      ...(audience === Role.DOCTOR ? { journals: { select: clinicalRecordLinkSelect, orderBy: { isInitialAssessment: "desc" } } } : {}),
     },
   });
   if (!row) notFound();
   const canEdit = row.status === AppointmentStatus.SCHEDULED;
   const base = audience === Role.ADMIN ? "/admin" : "/doctor";
-  const journalLink = row.journal
-    ? "/doctor/journals/" + row.journal.id
-    : "/doctor/journals/new?patient=" + row.patient.user.id + "&appointment=" + row.id;
+  const workflow = audience === Role.DOCTOR ? await db.patientProfile.findFirst({
+    where: { userId: row.patient.user.id, ...assignedPatient(actor.id) }, select: logWorkflowSelect(actor.id),
+  }) : null;
+  const recordLinks = workflow ? appointmentRecordLinks(row.patient.user.id, row.id, workflow, row.journals,
+    canEdit || row.status === AppointmentStatus.COMPLETED) : [];
   const labelChange = (value: Prisma.JsonValue) => {
     if (
       !value ||
@@ -355,15 +362,8 @@ export async function AppointmentDetails({ audience, id }: { audience: "ADMIN" |
               </div>
             )}
           </dl>
-          {audience === Role.DOCTOR && (row.journal || canEdit || row.status === AppointmentStatus.COMPLETED) && (
-            <Link className="button button-primary" href={journalLink}>
-              {row.journal?.status === JournalStatus.FINALIZED
-                ? "Baca log terapi final"
-                : row.journal
-                  ? "Lanjutkan draf"
-                  : "Mulai pemeriksaan"}
-            </Link>
-          )}
+          {recordLinks.length > 0 && <div className="button-row">{recordLinks.map(link =>
+            <Link key={link.href} className="button button-secondary" href={link.href}>{link.label}</Link>)}</div>}
         </div>
       </WorkPanel>
       {canEdit && (
@@ -445,9 +445,9 @@ export async function PatientAppointmentDetails({ id }: { id: string }) {
     select: { startAt: true, endAt: true, status: true, doctor: { select: personName } },
   });
   if (!row) notFound();
-  const result = await db.therapySession.findFirst({
+  const results = await db.therapySession.findMany({
     where: { appointmentId: id, patientId: patient.id, status: JournalStatus.FINALIZED },
-    select: { id: true },
+    select: { id: true, isInitialAssessment: true }, orderBy: { isInitialAssessment: "desc" },
   });
   return (
     <div className="dashboard-overview">
@@ -481,11 +481,11 @@ export async function PatientAppointmentDetails({ id }: { id: string }) {
             </dd>
           </div>
         </dl>
-        {result ? (
-          <div className="work-form">
-            <Link className="text-link" href={"/patient/journals/" + result.id}>
-              Buka log terapi
-            </Link>
+        {results.length ? (
+          <div className="work-form button-row">
+            {results.map(result => <Link key={result.id} className="button button-secondary" href={"/patient/journals/" + result.id}>
+              {clinicalRecordTitle(result.isInitialAssessment)}
+            </Link>)}
           </div>
         ) : (
           row.status === AppointmentStatus.COMPLETED && (

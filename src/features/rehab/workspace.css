@@ -24,11 +24,71 @@
   justify-self: start;
 }
 
+.work-confirm-dialog {
+  width: min(29rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  overflow: auto;
+  box-shadow: 0 1rem 3rem rgb(21 43 48 / 18%);
+}
+
+.work-confirm-dialog::backdrop {
+  background: rgb(21 43 48 / 52%);
+}
+
+.work-confirm-dialog h2 {
+  margin: 0;
+  font-size: 1.22rem;
+  line-height: 1.35;
+}
+
+.work-confirm-dialog p {
+  margin-block-start: 0.55rem;
+}
+
+.work-confirm-dialog .button-row {
+  justify-content: flex-end;
+  margin-block-start: 1.25rem;
+}
+
 .work-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: 0.85rem;
   min-width: 0;
+}
+
+.work-exam-info {
+  container-type: inline-size;
+}
+
+.work-exam-fields > .work-field {
+  align-content: start;
+  min-width: 0;
+}
+
+@supports (grid-template-rows: subgrid) {
+  .work-exam-fields > .work-field {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+}
+
+@container (width < 55rem) {
+  .work-exam-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (width < 30rem) {
+  .work-exam-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .work-assigned-table {
@@ -56,47 +116,190 @@
   text-align: center;
 }
 
+.patient-details {
+  --patient-record-padding: 1.15rem;
+  --patient-record-height: 4.3rem;
+}
+
+.patient-detail-header {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.patient-detail-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+}
+
+.patient-details .dashboard-heading {
+  align-items: center;
+}
+
+.patient-details .dashboard-heading-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.patient-details .dashboard-heading-actions {
+  max-width: 100%;
+}
+
+.patient-detail-actions .button {
+  min-height: 2.5rem;
+}
+
+.patient-detail-actions svg,
+.patient-record-actions svg {
+  flex: none;
+}
+
+.patient-record-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.85rem;
+  min-height: var(--patient-record-height);
+  padding: 0.7rem var(--patient-record-padding);
+}
+
+.patient-record-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.patient-record-date {
+  display: block;
+  color: var(--heading);
+  font-size: 0.87rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.patient-record-actions,
+.patient-appointment-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.7rem;
+}
+
+.patient-record-actions {
+  flex: none;
+  max-width: 100%;
+}
+
+.patient-record-actions svg {
+  color: var(--muted);
+}
+
+.patient-diagnosis-summary {
+  flex-wrap: wrap;
+}
+
+.patient-record-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.patient-record-list > li + li,
+.patient-record-list + .work-pagination {
+  border-top: 1px solid var(--border);
+}
+
+.patient-record-link:hover {
+  background: var(--background);
+}
+
+.patient-record-link:hover .patient-record-date {
+  color: var(--primary);
+}
+
+.patient-record-link:focus-visible {
+  outline-offset: -3px;
+}
+
+.patient-appointment-actions {
+  padding: 0 var(--patient-record-padding) 0.65rem;
+  font-size: 0.77rem;
+}
+
+.patient-appointment-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+}
+
+.patient-details .dashboard-empty-state {
+  display: grid;
+  align-content: center;
+  min-height: var(--patient-record-height);
+  padding: 0.7rem var(--patient-record-padding);
+  text-align: start;
+}
+
+.patient-details .status-finalized {
+  color: var(--primary-hover);
+}
+
+.patient-details .status-draft {
+  color: #755017;
+}
+
+@media (max-width: 750px) {
+  .patient-details .dashboard-heading-actions,
+  .patient-diagnosis-summary .patient-record-actions {
+    width: 100%;
+  }
+
+  .patient-detail-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  .patient-detail-actions .button {
+    padding-inline: 0.5rem;
+  }
+
+  .patient-detail-actions > .button-primary {
+    grid-column: 1 / -1;
+  }
+
+  .patient-diagnosis-summary .patient-record-actions {
+    justify-content: space-between;
+  }
+}
+
 .work-intake-options {
   padding-block-start: 0.75rem;
   border-block-start: 1px solid var(--border);
 }
 
-.work-intake-options > .work-subsection {
+.work-intake-options > :not(summary) {
   margin-block-start: 0.65rem;
 }
 
-.work-movement-choices {
-  min-width: 0;
-  padding: 0;
-  border: 0;
+.work-results-table :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.work-movement-choices legend {
-  color: var(--heading);
-  font-size: 0.9rem;
-  font-weight: 650;
-}
-
-.work-movement-options {
+.work-rotex-angles > div {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 1.25rem;
+  gap: 0 0.4rem;
 }
 
-.work-movement-options .checkbox-row {
-  align-items: center;
-  gap: 0.45rem;
+.work-rotex-angles dt {
+  color: var(--muted);
 }
 
-.work-movement-options .checkbox-row input {
-  margin: 0;
-}
-
-.work-movement-options .checkbox-row label {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.5rem;
-  cursor: pointer;
+.work-rotex-angles dd {
+  font-weight: 650;
 }
 
 .work-field :is(select, textarea, input) {

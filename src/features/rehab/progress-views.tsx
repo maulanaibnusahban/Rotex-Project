@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { JournalStatus, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { database } from "@/src/lib/db";
 import { requireUser } from "@/src/features/auth/session";
 import { DashboardEmpty, DashboardHeading } from "@/src/features/dashboard/sections";
 import { first, formatDate, formatTime, longDate, pageNumber, pageSize, personName, type Query } from "./core";
-import { initialAssessmentTitle, methodLabels, modeLabels, movementLabels, sideLabels } from "./clinical-labels";
+import { formatAngle, initialAssessmentTitle, modeLabels, movementLabels, routineExamTitle, sideLabels } from "./clinical-labels";
+import { finalDiagnosis, finalLogs } from "./journal-flow";
 import { getFilters, getPeriod, patientScope, readProgress, reportLink, reportSubject, type ChartFilters, type RomSeries } from "./progress-data";
 import { RomChart } from "./rom-chart";
+import { resultMethodLabels } from "./exam-results";
 import { Field } from "./work-form";
 import { Pagination, WorkPanel } from "./view";
 
@@ -30,7 +32,7 @@ function ChartFiltersForm({ query, filters, showMethods }: { query: Query; filte
     <PeriodFields query={query} />
     <ChoiceField name="movement" label="Gerakan" items={movementLabels} value={filters.movement} />
     <ChoiceField name="side" label="Sisi bahu" items={{ LEFT: sideLabels.LEFT, RIGHT: sideLabels.RIGHT }} value={filters.side} />
-    {showMethods && <ChoiceField name="method" label="Metode" items={methodLabels} value={filters.method} />}
+    {showMethods && <ChoiceField name="method" label="Metode" items={resultMethodLabels} value={filters.method} />}
     <ChoiceField name="mode" label="Mode" items={modeLabels} value={filters.mode} />
     <button className="button button-secondary">Terapkan filter</button>
   </form>;
@@ -44,10 +46,10 @@ function SeriesPanel({ series, journalBase }: { series: RomSeries; journalBase: 
     {points.length > 1 && <p className="work-chart-note">Selisih pengukuran awal dan terakhir {delta > 0 ? "+" : ""}{delta.toLocaleString("id-ID", { maximumFractionDigits: 2 })}°.</p>}
     <details className="work-chart-data" open>
       <summary className="text-link">Tabel pengukuran</summary>
-      <table className="dashboard-table"><thead><tr><th scope="col">Tanggal sesi</th><th scope="col">Nilai</th><th scope="col">Dokter</th></tr></thead>
+      <table className="dashboard-table"><thead><tr><th scope="col">Tanggal pemeriksaan</th><th scope="col">Sudut aktual</th><th scope="col">Dokter</th></tr></thead>
         <tbody>{points.map(point => <tr key={point.id}>
           <td><Link className="text-link" href={journalBase + point.journalId}>{formatDate(new Date(point.timestamp))}</Link><span className="dashboard-meta">{formatTime(new Date(point.timestamp))} WIB</span></td>
-          <td>{point.degrees.toLocaleString("id-ID")}°</td><td>{point.doctor}</td>
+          <td>{formatAngle(point.degrees)}°</td><td>{point.doctor}</td>
         </tr>)}</tbody>
       </table>
     </details>
@@ -64,7 +66,7 @@ export async function ProgressPage({ audience, id, query }: { audience: "DOCTOR"
   const groups = period ? await readProgress(actor, patientId, period, filters) : [];
   const journalBase = audience === Role.DOCTOR ? "/doctor/journals/" : "/patient/journals/";
   return <div className="dashboard-overview">
-    <DashboardHeading title="Perkembangan ROM" description={patient.user.name + " · Hasil ukur dari log terapi final."}
+    <DashboardHeading title="Perkembangan ROM" description={patient.user.name + " · Sudut aktual dari pengukuran yang sudah final."}
       action={period ? <a className="button button-primary" href={reportLink(patientId, period, filters)}>Unduh PDF</a> : undefined} />
     <WorkPanel title="Pilih pengukuran"><ChartFiltersForm query={query} filters={filters} showMethods={actor.role === Role.DOCTOR} /></WorkPanel>
     {!period ? <p className="feedback feedback-error" role="alert">Pilih rentang tanggal yang valid.</p>
@@ -78,25 +80,36 @@ export async function PatientHistory({ query }: { query: Query }) {
   const period = getPeriod(query);
   const page = pageNumber(query);
   const db = database();
-  const where = { ...patientScope(actor, actor.id), status: JournalStatus.FINALIZED, therapyAt: period ? { gte: period.start, lt: period.end } : undefined };
-  const [count, rows] = period ? await Promise.all([
-    db.therapySession.count({ where }),
-    db.therapySession.findMany({ where, orderBy: [{ therapyAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize,
-      select: { id: true, therapyAt: true, isInitialAssessment: true, doctor: { select: personName }, _count: { select: { measurements: true } } } }),
-  ]) : [0, []] as const;
+  const scope = patientScope(actor, actor.id);
+  const where = { ...scope, ...finalLogs, isInitialAssessment: false, therapyAt: period ? { gte: period.start, lt: period.end } : undefined };
+  const recordSelect = { id: true, therapyAt: true, doctor: { select: personName } } as const;
+  const [diagnoses, [count, rows]] = await Promise.all([
+    db.therapySession.findMany({ where: { ...scope, ...finalDiagnosis }, select: recordSelect, orderBy: [{ therapyAt: "desc" }, { id: "desc" }] }),
+    period ? Promise.all([
+      db.therapySession.count({ where }),
+      db.therapySession.findMany({ where, orderBy: [{ therapyAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize,
+        select: { ...recordSelect, _count: { select: { measurements: true, rotexResults: true } } } }),
+    ]) : [0, []] as const,
+  ]);
   return <div className="dashboard-overview">
-    <DashboardHeading title="Riwayat Log Terapi" description="Buka log terapi yang telah difinalisasi oleh dokter."
+    <DashboardHeading title="Riwayat Log Terapi" description="Buka diagnosis awal dan hasil pemeriksaan yang telah difinalisasi dokter."
       action={period ? <a className="button button-primary" href={reportLink(actor.id, period)}>Unduh PDF</a> : undefined} />
-    <WorkPanel title="Log terapi final">
+    <WorkPanel title={initialAssessmentTitle}>
+      {diagnoses.length ? <ul className="dashboard-list">{diagnoses.map(item => <li key={item.id}>
+        <Link className="text-link" href={"/patient/journals/" + item.id}>{longDate(item.therapyAt)}</Link>
+        <span className="dashboard-meta">{formatTime(item.therapyAt)} WIB · {item.doctor.user.name}</span>
+      </li>)}</ul> : <DashboardEmpty>Diagnosis awal akan tampil setelah difinalisasi dokter.</DashboardEmpty>}
+    </WorkPanel>
+    <WorkPanel title={routineExamTitle}>
       <form className="work-filter" method="get"><PeriodFields query={query} /><button className="button button-secondary">Tampilkan</button></form>
       {!period ? <DashboardEmpty>Pilih rentang tanggal yang valid.</DashboardEmpty>
-        : !rows.length ? <DashboardEmpty>Belum ada log terapi final untuk periode ini.</DashboardEmpty>
+        : !rows.length ? <DashboardEmpty>Belum ada pemeriksaan rutin final untuk periode ini.</DashboardEmpty>
           : <table className="dashboard-table work-table">
-            <thead><tr><th scope="col">Tanggal sesi</th><th scope="col">Dokter</th><th scope="col">Jumlah ROM</th></tr></thead>
+            <thead><tr><th scope="col">Tanggal pemeriksaan</th><th scope="col">Dokter</th><th scope="col">Hasil uji</th></tr></thead>
             <tbody>{rows.map(item => <tr key={item.id}>
               <td><Link className="text-link" href={"/patient/journals/" + item.id}>{longDate(item.therapyAt)}</Link>
-                <span className="dashboard-meta">{formatTime(item.therapyAt)} WIB{item.isInitialAssessment ? " · " + initialAssessmentTitle : ""}</span></td>
-              <td>{item.doctor.user.name}</td><td>{item._count.measurements}</td>
+                <span className="dashboard-meta">{formatTime(item.therapyAt)} WIB</span></td>
+              <td>{item.doctor.user.name}</td><td>{item._count.measurements + item._count.rotexResults}</td>
             </tr>)}</tbody>
           </table>}
       <Pagination query={query} total={count} page={page} size={pageSize} />

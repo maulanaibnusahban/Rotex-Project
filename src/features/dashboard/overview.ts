@@ -105,7 +105,7 @@ export async function getDoctorOverview() {
     }),
     db.therapySession.findMany({
       where: draftsForDoctor, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], take: previewLimit,
-      select: { id: true, therapyAt: true, updatedAt: true, patient: { select: profileName } },
+      select: { id: true, therapyAt: true, updatedAt: true, isInitialAssessment: true, patient: { select: profileName } },
     }),
   ]);
 
@@ -130,7 +130,8 @@ export async function getPatientOverview() {
     db.therapySession.count({ where: finalized }),
     db.therapySession.findMany({
       where: finalized, orderBy: [{ therapyAt: "desc" }, { id: "desc" }], take: previewLimit,
-      select: { id: true, therapyAt: true, doctor: { select: profileName }, _count: { select: { measurements: true } } },
+      select: { id: true, therapyAt: true, isInitialAssessment: true, doctor: { select: profileName },
+        _count: { select: { measurements: true, rotexResults: true } } },
     }),
   ]);
 

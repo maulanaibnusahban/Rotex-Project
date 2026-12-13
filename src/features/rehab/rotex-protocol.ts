@@ -1,0 +1,121 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { MovementType, TherapyMode } from "@prisma/client";
+import { z } from "zod";
+
+const angle = z.number().min(0).max(180);
+const resultId = z.string().regex(/^[a-f0-9]{32}$/i).transform(value => value.toLowerCase());
+const measurement = { arm: z.enum(["LEFT", "RIGHT"]), actual_angle: angle };
+const legacy = z.strictObject({ ...measurement, target_angle: angle });
+const passive = legacy.extend({ mode: z.literal(TherapyMode.PASSIVE).optional(), final_angle: z.null().optional(), result_id: resultId });
+const active = z.strictObject({
+  ...measurement, mode: z.literal(TherapyMode.ACTIVE), target_angle: angle.nullable().optional(), final_angle: angle, result_id: resultId,
+}).refine(reading => reading.final_angle <= reading.actual_angle);
+const wireReading = z.union([legacy, passive, active]);
+const readingSchema = z.strictObject({
+  ...measurement, mode: z.enum(TherapyMode), target_angle: angle.nullable(), final_angle: angle.nullable(), result_id: resultId.nullable(),
+});
+const topicPattern = /^rotex\/([a-z0-9][a-z0-9-]{0,63})\/result$/;
+const topicSchema = z.string().regex(topicPattern);
+
+export const rotexScopeSchema = z.strictObject({
+  patientId: z.uuid(),
+  sessionId: z.uuid(),
+  stamp: z.union([z.literal(""), z.iso.datetime()]),
+});
+export const rotexRequestSchema = rotexScopeSchema.extend({
+  movement: z.enum(MovementType), seenResultIds: z.array(z.uuid()).max(64).default([]),
+});
+
+const timestamps = { id: z.uuid(), receivedAt: z.iso.datetime() };
+const resultSchema = readingSchema.extend(timestamps);
+const legacyReceiptResult = legacy.extend(timestamps).transform(reading => ({
+  ...reading, mode: TherapyMode.PASSIVE, final_angle: null, result_id: null,
+}));
+const receiptSchema = z.strictObject({
+  topic: topicSchema,
+  movement: z.enum(MovementType),
+  issuedAt: z.iso.datetime().optional(),
+  result: z.union([resultSchema, legacyReceiptResult]),
+});
+
+export type RotexReading = z.infer<typeof readingSchema>;
+export type RotexResult = z.infer<typeof resultSchema>;
+export type RotexScope = z.infer<typeof rotexScopeSchema>;
+type RotexReceipt = z.infer<typeof receiptSchema>;
+export type RotexReceiveEvent =
+  | { type: "connecting" | "ready" | "reconnecting" | "invalid" | "duplicate" | "conflict" }
+  | { type: "error"; message: string }
+  | { type: "result"; movement: MovementType; result: RotexResult; receipt: string };
+
+export const rotexBatchLimit = 12;
+export const rotexWaitMs = 120_000;
+export const rotexReceiptLength = 2048;
+const receiptLifetimeMs = 30 * 60_000;
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+export function parseRotexReading(bytes: Uint8Array): RotexReading | null {
+  if (bytes.length > 512) return null;
+  try {
+    const text = utf8.decode(bytes);
+    const result = wireReading.safeParse(JSON.parse(text));
+    if (!result.success) return null;
+    // JSON.parse collapses repeated keys. Count property tokens in the valid wire JSON.
+    const fields = [...text.matchAll(/"(?:[^"\\]|\\[\s\S])*"\s*(:)?/g)].filter(([, colon]) => colon);
+    if (fields.length !== Object.keys(result.data).length) return null;
+    const reading = result.data;
+    return {
+      arm: reading.arm, actual_angle: reading.actual_angle, target_angle: reading.target_angle ?? null,
+      mode: "mode" in reading ? reading.mode ?? TherapyMode.PASSIVE : TherapyMode.PASSIVE,
+      final_angle: "final_angle" in reading ? reading.final_angle ?? null : null,
+      result_id: "result_id" in reading ? reading.result_id : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function isRotexPublication(packet: { retain: boolean; dup: boolean; qos: number }, resultId: string | null) {
+  return packet.qos === 1 && !packet.retain && (!packet.dup || resultId !== null);
+}
+
+export function rotexDeviceId(topic: string) {
+  return topicPattern.exec(topic)?.[1] ?? null;
+}
+
+export function getRotexConfig() {
+  const url = URL.parse(process.env.ROTEX_MQTT_URL ?? "");
+  const topic = topicSchema.safeParse(process.env.ROTEX_MQTT_TOPIC);
+  const username = process.env.ROTEX_MQTT_USERNAME || undefined;
+  const password = process.env.ROTEX_MQTT_PASSWORD || undefined;
+  const receiptSecret = process.env.ROTEX_RECEIPT_SECRET;
+  if (!url || url.protocol !== "wss:" || url.username || url.password || url.hash || !topic.success ||
+    !receiptSecret || !/^[a-f0-9]{64}$/i.test(receiptSecret) || (password && !username)) return null;
+  const deviceId = rotexDeviceId(topic.data);
+  if (!deviceId) return null;
+  return { url: url.href, topic: topic.data, deviceId, username, password, receiptSecret };
+}
+
+function signature(content: string, secret: string, doctorId: string, scope: RotexScope) {
+  const context = JSON.stringify([doctorId, scope.patientId, scope.sessionId, scope.stamp]);
+  return createHmac("sha256", Buffer.from(secret, "hex")).update(content).update(".").update(context).digest();
+}
+
+export function sealRotexReceipt(receipt: RotexReceipt, secret: string, doctorId: string, scope: RotexScope) {
+  const content = Buffer.from(JSON.stringify(receipt)).toString("base64url");
+  return content + "." + signature(content, secret, doctorId, scope).toString("base64url");
+}
+
+export function verifyRotexReceipt(token: string, secret: string | undefined, doctorId: string, scope: RotexScope, now = Date.now()) {
+  if (!secret || !/^[a-f0-9]{64}$/i.test(secret) || token.length > rotexReceiptLength) return null;
+  const match = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{43})$/.exec(token);
+  if (!match || !timingSafeEqual(signature(match[1], secret, doctorId, scope), Buffer.from(match[2], "base64url"))) return null;
+  try {
+    const parsed = receiptSchema.safeParse(JSON.parse(Buffer.from(match[1], "base64url").toString("utf8")));
+    if (!parsed.success) return null;
+    const receipt = parsed.data;
+    const age = now - Date.parse(receipt.issuedAt ?? receipt.result.receivedAt);
+    return age >= -5000 && age <= receiptLifetimeMs ? receipt : null;
+  } catch {
+    return null;
+  }
+}

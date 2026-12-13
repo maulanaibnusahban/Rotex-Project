@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatAngle } from "./clinical-labels";
 import type { RomPoint } from "./progress-data";
 
 const shortDate = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short" });
@@ -17,13 +18,13 @@ export function RomChart({ points, journalBase }: { points: RomPoint[]; journalB
         <CartesianGrid stroke="#e3eae7" vertical={false} />
         <XAxis dataKey="timestamp" type="number" scale="time" domain={domain} tickFormatter={value => shortDate.format(Number(value))} minTickGap={24} />
         <YAxis width={48} domain={["auto", "auto"]} tickFormatter={value => value + "°"} allowDecimals />
-        <Tooltip labelFormatter={value => shortDate.format(Number(value))} formatter={value => Number(value).toLocaleString("id-ID") + "°"} />
-        <Line type="linear" dataKey="degrees" name="ROM" stroke="#26759b" strokeWidth={2.5} isAnimationActive={false}
+        <Tooltip labelFormatter={value => shortDate.format(Number(value))} formatter={value => formatAngle(Number(value)) + "°"} />
+        <Line type="linear" dataKey="degrees" name="Sudut aktual" stroke="#26759b" strokeWidth={2.5} isAnimationActive={false}
           dot={({ cx, cy, payload }) => {
             const point = payload as RomPoint | undefined;
             if (!point) return <g />;
             return <circle cx={cx} cy={cy} r={4} fill="#26759b" stroke="white" strokeWidth={1.5}
-              aria-label={shortDate.format(point.timestamp) + ", " + point.degrees + " derajat, buka log terapi"} role="link" tabIndex={0}
+              aria-label={shortDate.format(point.timestamp) + ", " + formatAngle(point.degrees) + " derajat, buka pemeriksaan"} role="link" tabIndex={0}
               className="rom-dot" onClick={() => router.push(journalBase + point.journalId)}
               onKeyDown={event => { if (event.key === "Enter") router.push(journalBase + point.journalId); }} />;
           }}

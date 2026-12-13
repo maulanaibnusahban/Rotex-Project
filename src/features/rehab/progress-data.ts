@@ -2,12 +2,13 @@ import { JournalStatus, MeasurementMethod, MovementType, Role, ShoulderSide, The
 import { z } from "zod";
 import { database } from "@/src/lib/db";
 import { assignedPatient, dayKey, dayMs, first, idField, parseLocal, personName, type Query } from "./core";
-import { methodLabels, modeLabels, movementLabels, sideLabels } from "./clinical-labels";
+import { modeLabels, movementLabels, sideLabels } from "./clinical-labels";
+import { resultMethodLabels, rotexResultMethod, sessionTestResults, testResultSelect } from "./exam-results";
 
 export type ReportActor = { id: string; role: Role };
 export const chartFilters = z.object({
   movement: z.enum(MovementType).optional(), side: z.enum(ShoulderSide).optional(),
-  method: z.enum(MeasurementMethod).optional(), mode: z.enum(TherapyMode).optional(),
+  method: z.union([z.enum(MeasurementMethod), z.literal(rotexResultMethod)]).optional(), mode: z.enum(TherapyMode).optional(),
 });
 export type ChartFilters = z.infer<typeof chartFilters>;
 
@@ -51,11 +52,7 @@ export function reportLink(patientId: string, period: ReportPeriod, filters: Cha
 }
 
 export const finalJournalSelect = {
-  id: true, therapyAt: true, mode: true, doctor: { select: personName },
-  measurements: {
-    orderBy: [{ movement: "asc" }, { id: "asc" }],
-    select: { id: true, movement: true, shoulderSide: true, degrees: true, method: true, methodNotes: true, mode: true },
-  },
+  id: true, therapyAt: true, mode: true, doctor: { select: personName }, ...testResultSelect,
 } satisfies Prisma.TherapySessionSelect;
 type MeasuredJournal = Prisma.TherapySessionGetPayload<{ select: typeof finalJournalSelect }>;
 export type RomPoint = { id: string; journalId: string; timestamp: number; degrees: number; doctor: string };
@@ -64,21 +61,21 @@ export type RomSeries = { key: string; label: string; points: RomPoint[] };
 export function groupRom(journals: MeasuredJournal[], filters: ChartFilters, role: Role): RomSeries[] {
   const showMethods = role === Role.DOCTOR;
   const grouped = new Map<string, RomSeries>();
-  for (const journal of journals) for (const row of journal.measurements) {
-    const mode = row.mode ?? journal.mode;
-    if ((filters.movement && row.movement !== filters.movement) || (filters.side && row.shoulderSide !== filters.side) ||
+  for (const journal of journals) for (const row of sessionTestResults(journal)) {
+    const { movement, mode } = row;
+    if (!movement || (filters.movement && movement !== filters.movement) || (filters.side && row.shoulderSide !== filters.side) ||
       (showMethods && filters.method && row.method !== filters.method) || (filters.mode && mode !== filters.mode)) continue;
     // Metode "lain" hanya sebanding jika rincian pengukurannya sama.
     const methodDetail = row.method === MeasurementMethod.OTHER ? row.methodNotes ?? "" : "";
     const key = JSON.stringify([row.movement, row.shoulderSide, row.method, methodDetail.trim().toLowerCase(), mode]);
     const label = [
-      movementLabels[row.movement], sideLabels[row.shoulderSide],
-      ...(showMethods ? [methodLabels[row.method], methodDetail] : []),
-      mode ? modeLabels[mode] : "Mode belum dicatat",
+      movementLabels[movement], sideLabels[row.shoulderSide],
+      ...(showMethods ? [resultMethodLabels[row.method], methodDetail] : []),
+      mode ? modeLabels[mode] : "",
     ].filter(Boolean).join(" · ");
     const series = grouped.get(key) ?? { key, label, points: [] };
     series.points.push({
-      id: row.id, journalId: journal.id, timestamp: journal.therapyAt.getTime(), degrees: Number(row.degrees), doctor: journal.doctor.user.name,
+      id: row.id, journalId: journal.id, timestamp: journal.therapyAt.getTime(), degrees: row.actualAngle, doctor: journal.doctor.user.name,
     });
     grouped.set(key, series);
   }

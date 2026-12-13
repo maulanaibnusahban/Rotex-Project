@@ -182,7 +182,7 @@ model Appointment {
   updatedAt DateTime            @updatedAt @db.DateTime(3)
   doctor    DoctorProfile       @relation(fields: [doctorId], references: [userId], onDelete: Restrict)
   patient   PatientProfile      @relation(fields: [patientId], references: [userId], onDelete: Restrict)
-  journal   TherapySession?
+  journals  TherapySession[]
   changes   AppointmentChange[]
 
   @@unique([id, doctorId, patientId])
@@ -241,9 +241,10 @@ model TherapySession {
   appointment      Appointment?         @relation(fields: [appointmentId, doctorId, patientId], references: [id, doctorId, patientId], onDelete: Restrict)
   movements        TherapySessionMovement[]
   measurements     RomMeasurement[]
+  rotexResults     RotexTestResult[]
   revisions        JournalRevision[]
 
-  @@unique([appointmentId, doctorId, patientId])
+  @@unique([appointmentId, doctorId, patientId, isInitialAssessment], map: "TherapySession_appointment_record_key")
   @@index([doctorId, status, updatedAt])
   @@index([patientId, status, therapyAt])
 }
@@ -262,12 +263,58 @@ model RomMeasurement {
   movement     MovementType
   shoulderSide ShoulderSide
   degrees      Decimal           @db.Decimal(5, 2)
+  targetAngle  Decimal?          @db.Decimal(5, 2)
   method       MeasurementMethod
   methodNotes  String?           @db.VarChar(255)
   mode         TherapyMode?
   session      TherapySession    @relation(fields: [sessionId], references: [id], onDelete: Restrict)
 
   @@index([sessionId, movement, shoulderSide, method])
+}
+
+model RotexTestResult {
+  id           String         @id @db.Char(36)
+  sessionId    String?        @db.Char(36)
+  deviceId     String?        @db.VarChar(64)
+  resultId     String?        @db.Char(32)
+  captureKey   String?        @db.Char(64)
+  topic        String         @db.VarChar(191)
+  shoulderSide ShoulderSide
+  movement     MovementType?
+  mode         TherapyMode    @default(PASSIVE)
+  targetAngle  Float?
+  actualAngle  Float
+  finalAngle   Float?
+  receivedAt   DateTime       @db.DateTime(3)
+  createdAt    DateTime       @default(now()) @db.DateTime(3)
+  session      TherapySession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  device       RotexDevice?    @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  conflicts    RotexResultConflict[]
+
+  @@unique([deviceId, resultId])
+  @@index([sessionId, receivedAt])
+}
+
+model RotexDevice {
+  id        String            @id @db.VarChar(64)
+  topic     String            @unique @db.VarChar(191)
+  isActive  Boolean           @default(true)
+  results   RotexTestResult[]
+}
+
+model RotexResultConflict {
+  originalId  String          @db.Char(36)
+  payloadHash String          @db.Char(64)
+  detectedAt  DateTime        @default(now()) @db.DateTime(3)
+  original    RotexTestResult @relation(fields: [originalId], references: [id], onDelete: Restrict)
+
+  @@id([originalId, payloadHash])
+}
+
+model RotexDeviceLease {
+  topic     String   @id @db.VarChar(191)
+  leaseId   String   @db.Char(36)
+  expiresAt DateTime @db.DateTime(3)
 }
 
 model JournalRevision {

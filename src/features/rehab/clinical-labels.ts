@@ -6,7 +6,29 @@ export const movementLabels: Record<MovementType, string> = {
 
 export const maxTherapySpeedLength = 80;
 export const maxSymptomOnsetLength = 160;
-export const initialAssessmentTitle = "Pemeriksaan Awal Bahu";
+export const formatAngle = new Intl.NumberFormat("id-ID", { maximumSignificantDigits: 17 }).format;
+export const initialAssessmentTitle = "Diagnosis Awal";
+export const routineExamTitle = "Pemeriksaan Rutin";
+const formatAngleDifference = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2, signDisplay: "exceptZero" }).format;
+
+export function rotexAngleDetails({ mode, targetAngle, actualAngle, finalAngle }: {
+  mode: TherapyMode; targetAngle: number | null; actualAngle: number; finalAngle: number | null;
+}) {
+  if (mode === "ACTIVE") return [
+    { label: "ROM maksimum", value: formatAngle(actualAngle) + "°" },
+    ...(finalAngle === null ? [] : [{ label: "Sudut akhir", value: formatAngle(finalAngle) + "°" }]),
+    ...(targetAngle === null ? [] : [{ label: "Sudut target", value: formatAngle(targetAngle) + "°" }]),
+  ];
+  return [
+    ...(targetAngle === null ? [] : [{ label: "Sudut target", value: formatAngle(targetAngle) + "°" }]),
+    { label: "Sudut aktual", value: formatAngle(actualAngle) + "°" },
+    ...(targetAngle === null ? [] : [{ label: "Selisih dari target", value: formatAngleDifference(actualAngle - targetAngle) + "°" }]),
+  ];
+}
+
+export function clinicalRecordTitle(isInitialAssessment: boolean) {
+  return isInitialAssessment ? initialAssessmentTitle : routineExamTitle;
+}
 
 export function formatSessionMovements(rows: { movement: MovementType }[]) {
   return rows.map(({ movement }) => movementLabels[movement]).join(", ");
