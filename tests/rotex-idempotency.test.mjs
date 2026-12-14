@@ -37,7 +37,7 @@ async function importProgress() {
   return import("../src/features/rehab/progress-data.ts");
 }
 
-test("ROTEX persists V18.1 results idempotently in MySQL or MariaDB", { skip: !testDatabaseUrl && "Set ROTEX_TEST_DATABASE_URL to a migrated local test database." }, async t => {
+test("ROTEX persists firmware results idempotently in MySQL or MariaDB", { skip: !testDatabaseUrl && "Set ROTEX_TEST_DATABASE_URL to a migrated local test database." }, async t => {
   const url = new URL(testDatabaseUrl);
   assert.equal(url.protocol, "mysql:");
   assert(["127.0.0.1", "localhost", "[::1]"].includes(url.hostname));
@@ -178,12 +178,50 @@ test("ROTEX persists V18.1 results idempotently in MySQL or MariaDB", { skip: !t
       assert.equal(groupRom([saved], { mode: "ACTIVE" }, "PATIENT")[0].points.length, 1);
       assert.equal(groupRom([saved], { mode: "PASSIVE" }, "PATIENT")[0].points.length, 2);
     });
+
+    await t.test("V18.5 stores distinct partial and completed results in the first clinical context", async () => {
+      const sessionId = "test-" + wireId();
+      const paused = decode({
+        ...passive, mode: "PASSIVE", result_id: wireId(), session_id: sessionId,
+        status: "PAUSED", stop_reason: "USER_PAUSE", actual_angle: 35.1,
+      });
+      const completed = { ...paused, result_id: wireId(), status: "COMPLETED", stop_reason: "USER_STOP", actual_angle: 52.3 };
+      const first = await record(paused);
+      assert.equal(first.kind, "created");
+      assert.equal((await record(completed, otherCapture)).kind, "other-session");
+      const results = await Promise.all(Array.from({ length: 11 }, () => record(completed)));
+      assert.equal(results.filter(item => item.kind === "created").length, 1);
+      assert.equal(results.filter(item => item.kind === "identical").length, 10);
+      assert.equal(new Set(results.map(item => item.record.id)).size, 1);
+
+      const rows = await db.rotexTestResult.findMany({ where: { deviceId: device.deviceId, firmwareSessionId: sessionId } });
+      assert.equal(rows.length, 2);
+      assert.equal(rows.find(row => row.firmwareStatus === "PAUSED").actualAngle, 35.1);
+      assert.equal(rows.find(row => row.firmwareStatus === "COMPLETED").stopReason, "USER_STOP");
+      assert.equal((await record({ ...paused, status: "COMPLETED" })).kind, "conflict");
+      assert.equal((await record({ ...paused, stop_reason: "NEW_REASON" })).kind, "conflict");
+      assert.equal(await db.rotexResultConflict.count({ where: { originalId: first.record.id } }), 2);
+      assert.equal((await record(paused, otherCapture)).record.id, first.record.id);
+      const ids = rows.map(row => row.id);
+      assert.equal(await db.$transaction(tx => attachRotexResults(tx, ids, otherSession.id, otherCapture.key)), false);
+      assert(await db.$transaction(tx => attachRotexResults(tx, ids, oldSession.id, capture.key)));
+    });
+
+    await t.test("V18.5 concurrent first results for one device session choose one capture", async () => {
+      const reading = decode({ ...active, result_id: wireId(), session_id: "test-" + wireId(), status: "PAUSED" });
+      const results = await Promise.all([
+        record(reading), record({ ...reading, result_id: wireId() }, otherCapture),
+      ]);
+      assert.deepEqual(results.map(item => item.kind).sort(), ["created", "other-session"]);
+      assert.equal(await db.rotexTestResult.count({ where: { deviceId: device.deviceId, firmwareSessionId: reading.session_id } }), 1);
+    });
   } finally {
     const deviceIds = [device.deviceId, otherDevice.deviceId];
     const userIds = [doctor.id, first.id, second.id];
     await db.$transaction([
       db.rotexResultConflict.deleteMany({ where: { original: { deviceId: { in: deviceIds } } } }),
       db.rotexTestResult.deleteMany({ where: { deviceId: { in: deviceIds } } }),
+      db.rotexFirmwareSession.deleteMany({ where: { deviceId: { in: deviceIds } } }),
       db.rotexDevice.deleteMany({ where: { id: { in: deviceIds } } }),
       db.therapySession.deleteMany({ where: { id: { in: [oldSession.id, otherSession.id] } } }),
       db.patientProfile.deleteMany({ where: { userId: { in: [first.id, second.id] } } }),

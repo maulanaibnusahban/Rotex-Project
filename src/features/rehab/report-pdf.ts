@@ -1,6 +1,6 @@
 import PDFDocument from "pdfkit";
 import { AppointmentStatus } from "@prisma/client";
-import { appointmentLabels, formatAngle, formatSessionMovements, initialAssessmentTitle, logNotes, modeLabels, movementLabels, rotexAngleDetails, sideLabels } from "./clinical-labels";
+import { appointmentLabels, formatAngle, formatSessionMovements, initialAssessmentTitle, logNotes, modeLabels, movementLabels, rotexAngleDetails, rotexStatusLabels, sideLabels } from "./clinical-labels";
 import { formatDate, formatTime, longDate } from "./core";
 import type { ReportData } from "./report-data";
 import type { ReportPeriod, RomSeries } from "./progress-data";
@@ -175,7 +175,11 @@ export async function createReportPdf(patientName: string, period: ReportPeriod,
       table(["Gerakan / sisi", "Mode terapi", "Hasil uji", "Diterima (WIB)"], rotex.map(result => [
         (result.movement ? movementLabels[result.movement] : "Gerakan belum dicatat") + " · " + sideLabels[result.shoulderSide],
         modeLabels[result.mode] + (showMethods ? "\n" + resultMethodLabels[result.method] : ""),
-        rotexAngleDetails(result).map(({ label, value }) => label + " " + value).join("\n"),
+        [
+          ...rotexAngleDetails(result).map(({ label, value }) => label + " " + value),
+          result.firmwareStatus && "Status pengukuran " + rotexStatusLabels[result.firmwareStatus],
+          result.stopReason && "Alasan berhenti " + result.stopReason,
+        ].filter(Boolean).join("\n"),
         stamp(result.receivedAt),
       ]), [0.22, 0.17, 0.34, 0.27]);
     }

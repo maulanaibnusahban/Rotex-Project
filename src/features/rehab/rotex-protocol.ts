@@ -1,21 +1,37 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { MovementType, TherapyMode } from "@prisma/client";
+import { MovementType, RotexResultStatus, TherapyMode } from "@prisma/client";
 import { z } from "zod";
 
 const angle = z.number().min(0).max(180);
 const resultId = z.string().regex(/^[a-f0-9]{32}$/i).transform(value => value.toLowerCase());
+const controlCharacters = /[\p{Cc}\p{Cs}]/u;
+const firmwareSessionId = z.string().min(1).max(128)
+  .refine(value => value === value.trim() && !controlCharacters.test(value));
+const stopReason = z.string().trim().max(128).refine(reason => !controlCharacters.test(reason))
+  .transform(reason => reason || null);
 const measurement = { arm: z.enum(["LEFT", "RIGHT"]), actual_angle: angle };
 const legacy = z.strictObject({ ...measurement, target_angle: angle });
 const passive = legacy.extend({ mode: z.literal(TherapyMode.PASSIVE).optional(), final_angle: z.null().optional(), result_id: resultId });
 const active = z.strictObject({
   ...measurement, mode: z.literal(TherapyMode.ACTIVE), target_angle: angle.nullable().optional(), final_angle: angle, result_id: resultId,
 }).refine(reading => reading.final_angle <= reading.actual_angle);
-const wireReading = z.union([legacy, passive, active]);
+const v185 = z.strictObject({
+  ...measurement, mode: z.enum(TherapyMode), result_id: resultId, session_id: firmwareSessionId,
+  status: z.enum(RotexResultStatus), stop_reason: stopReason.nullish(),
+  target_angle: angle.nullish(), final_angle: angle.nullish(),
+}).refine(reading => {
+  if (reading.mode === TherapyMode.PASSIVE) return reading.target_angle != null;
+  return reading.final_angle == null || reading.final_angle <= reading.actual_angle;
+});
+const wireReading = z.union([v185, legacy, passive, active]);
 const readingSchema = z.strictObject({
   ...measurement, mode: z.enum(TherapyMode), target_angle: angle.nullable(), final_angle: angle.nullable(), result_id: resultId.nullable(),
+  session_id: firmwareSessionId.nullable().default(null), status: z.enum(RotexResultStatus).nullable().default(null),
+  stop_reason: stopReason.nullable().default(null),
 });
 const topicPattern = /^rotex\/([a-z0-9][a-z0-9-]{0,63})\/result$/;
 const topicSchema = z.string().regex(topicPattern);
+export const rotexBatchLimit = 12;
 
 export const rotexScopeSchema = z.strictObject({
   patientId: z.uuid(),
@@ -24,12 +40,13 @@ export const rotexScopeSchema = z.strictObject({
 });
 export const rotexRequestSchema = rotexScopeSchema.extend({
   movement: z.enum(MovementType), seenResultIds: z.array(z.uuid()).max(64).default([]),
+  remainingResults: z.number().int().min(1).max(rotexBatchLimit).default(rotexBatchLimit),
 });
 
 const timestamps = { id: z.uuid(), receivedAt: z.iso.datetime() };
 const resultSchema = readingSchema.extend(timestamps);
 const legacyReceiptResult = legacy.extend(timestamps).transform(reading => ({
-  ...reading, mode: TherapyMode.PASSIVE, final_angle: null, result_id: null,
+  ...reading, mode: TherapyMode.PASSIVE, final_angle: null, result_id: null, session_id: null, status: null, stop_reason: null,
 }));
 const receiptSchema = z.strictObject({
   topic: topicSchema,
@@ -43,18 +60,17 @@ export type RotexResult = z.infer<typeof resultSchema>;
 export type RotexScope = z.infer<typeof rotexScopeSchema>;
 type RotexReceipt = z.infer<typeof receiptSchema>;
 export type RotexReceiveEvent =
-  | { type: "connecting" | "ready" | "reconnecting" | "invalid" | "duplicate" | "conflict" }
+  | { type: "connecting" | "ready" | "reconnecting" | "invalid" | "duplicate" | "conflict" | "other-session" }
   | { type: "error"; message: string }
   | { type: "result"; movement: MovementType; result: RotexResult; receipt: string };
 
-export const rotexBatchLimit = 12;
 export const rotexWaitMs = 120_000;
 export const rotexReceiptLength = 2048;
 const receiptLifetimeMs = 30 * 60_000;
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 export function parseRotexReading(bytes: Uint8Array): RotexReading | null {
-  if (bytes.length > 512) return null;
+  if (bytes.length > 1024) return null;
   try {
     const text = utf8.decode(bytes);
     const result = wireReading.safeParse(JSON.parse(text));
@@ -68,6 +84,9 @@ export function parseRotexReading(bytes: Uint8Array): RotexReading | null {
       mode: "mode" in reading ? reading.mode ?? TherapyMode.PASSIVE : TherapyMode.PASSIVE,
       final_angle: "final_angle" in reading ? reading.final_angle ?? null : null,
       result_id: "result_id" in reading ? reading.result_id : null,
+      session_id: "session_id" in reading ? reading.session_id : null,
+      status: "status" in reading ? reading.status : null,
+      stop_reason: "stop_reason" in reading ? reading.stop_reason ?? null : null,
     };
   } catch {
     return null;

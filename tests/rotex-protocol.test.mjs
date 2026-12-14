@@ -5,7 +5,10 @@ import { isRotexPublication, parseRotexReading, rotexDeviceId, rotexRequestSchem
 
 const sample = { arm: "RIGHT", target_angle: 90, actual_angle: 89.1 };
 const sampleId = "a1b2c3d4e5f67890123456789abcdef0";
-const legacy = { ...sample, mode: "PASSIVE", result_id: null, final_angle: null };
+const v181Reading = { ...sample, mode: "PASSIVE", result_id: null, final_angle: null };
+const noSession = { session_id: null, status: null, stop_reason: null };
+const legacy = { ...v181Reading, ...noSession };
+const v185Packet = { ...sample, mode: "PASSIVE", result_id: sampleId, session_id: "device-session-01", status: "PAUSED", stop_reason: "USER_PAUSE" };
 const parse = value => parseRotexReading(Buffer.from(value));
 
 test("ROTEX supports legacy PASSIVE packets and normalizes V18.1 PASSIVE IDs", () => {
@@ -17,9 +20,35 @@ test("ROTEX supports legacy PASSIVE packets and normalizes V18.1 PASSIVE IDs", (
 
 test("ROTEX distinguishes missing, null and zero ACTIVE target values", () => {
   const active = { mode: "ACTIVE", arm: "LEFT", actual_angle: 89.1, final_angle: 65.7, result_id: sampleId };
-  assert.deepEqual(parse(JSON.stringify(active)), { ...active, target_angle: null });
-  assert.deepEqual(parse(JSON.stringify({ ...active, target_angle: null })), { ...active, target_angle: null });
-  assert.deepEqual(parse(JSON.stringify({ ...active, target_angle: 0 })), { ...active, target_angle: 0 });
+  assert.deepEqual(parse(JSON.stringify(active)), { ...active, ...noSession, target_angle: null });
+  assert.deepEqual(parse(JSON.stringify({ ...active, target_angle: null })), { ...active, ...noSession, target_angle: null });
+  assert.deepEqual(parse(JSON.stringify({ ...active, target_angle: 0 })), { ...active, ...noSession, target_angle: 0 });
+});
+
+test("ROTEX V18.5 accepts PAUSED or COMPLETED results below target", () => {
+  const paused = { ...v185Packet, actual_angle: 25.6 };
+  assert.deepEqual(parse(JSON.stringify(paused)), { ...paused, final_angle: null });
+  const completed = { ...paused, status: "COMPLETED", actual_angle: 61.2, final_angle: 61.1, stop_reason: "USER_STOP" };
+  assert.deepEqual(parse(JSON.stringify(completed)), completed);
+  const active = { ...paused, mode: "ACTIVE", target_angle: null, final_angle: 10 };
+  assert.deepEqual(parse(JSON.stringify(active)), active);
+  assert.deepEqual(parse(JSON.stringify({ ...active, final_angle: undefined, stop_reason: null })), { ...active, final_angle: null, stop_reason: null });
+  const completedActive = { ...active, status: "COMPLETED", target_angle: 90 };
+  assert.deepEqual(parse(JSON.stringify(completedActive)), completedActive);
+  assert.deepEqual(parse(JSON.stringify({ ...completedActive, final_angle: undefined })), { ...completedActive, final_angle: null });
+});
+
+test("ROTEX V18.5 rejects invalid status, session metadata and incomplete measurements", () => {
+  for (const values of [
+    { session_id: undefined }, { session_id: "" }, { session_id: "x".repeat(129) }, { session_id: "id\nbaru" },
+    { mode: undefined }, { status: undefined }, { status: "UNKNOWN" }, { status: "paused" }, { result_id: undefined },
+    { stop_reason: 1 }, { stop_reason: "a\nb" }, { stop_reason: "x".repeat(129) }, { unexpected: true },
+    { actual_angle: -1 }, { actual_angle: 181 }, { target_angle: null },
+    { mode: "ACTIVE", final_angle: "14" }, { mode: "ACTIVE", final_angle: 170 },
+  ]) {
+    const payload = JSON.stringify({ ...v185Packet, ...values });
+    assert.equal(parse(payload), null, payload);
+  }
 });
 
 test("ROTEX rejects ambiguous or out-of-range wire results", () => {
@@ -32,7 +61,7 @@ test("ROTEX rejects ambiguous or out-of-range wire results", () => {
     '{"arm":"RIGHT","target_angle":90,"actual_angle":1e309}',
     '{"arm":"RIGHT","target_angle":90,"actual_angle":90,"movement":"FLEXION"}',
     '{"arm":"LEFT","\\u0061rm":"RIGHT","target_angle":90,"actual_angle":90}',
-    "[]", "null", "[", " ".repeat(513) + JSON.stringify(sample),
+    "[]", "null", "[", " ".repeat(1025) + JSON.stringify(sample),
   ]) assert.equal(parse(payload), null, payload);
   const active = { ...sample, mode: "ACTIVE", result_id: sampleId, final_angle: 85 };
   for (const payload of [
@@ -82,6 +111,10 @@ test("ROTEX receipts are bound to the doctor, patient, session, draft version an
   assert.equal(rotexRequestSchema.safeParse({ ...scope, movement: receipt.movement }).success, true);
   const oldReceipt = { ...receipt, result: { ...sample, id: receipt.result.id, receivedAt: time } };
   assert.deepEqual(verifyRotexReceipt(sealRotexReceipt(oldReceipt, secret, doctorId, scope), secret, doctorId, scope), receipt);
+  const v181Receipt = { ...receipt, result: { ...v181Reading, id: receipt.result.id, receivedAt: time }, issuedAt: time };
+  assert.deepEqual(verifyRotexReceipt(sealRotexReceipt(v181Receipt, secret, doctorId, scope), secret, doctorId, scope), { ...receipt, issuedAt: time });
+  const v185Receipt = { ...receipt, result: { ...receipt.result, ...v185Packet }, issuedAt: time };
+  assert.deepEqual(verifyRotexReceipt(sealRotexReceipt(v185Receipt, secret, doctorId, scope), secret, doctorId, scope), v185Receipt);
   const recovered = { ...receipt, issuedAt: time, result: { ...receipt.result, receivedAt: new Date(now - 3_600_000).toISOString() } };
   assert.deepEqual(verifyRotexReceipt(sealRotexReceipt(recovered, secret, doctorId, scope), secret, doctorId, scope), recovered);
 });

@@ -50,6 +50,11 @@ enum TherapyMode {
   PASSIVE
 }
 
+enum RotexResultStatus {
+  PAUSED
+  COMPLETED
+}
+
 enum MovementType {
   FLEXION
   EXTENSION
@@ -277,6 +282,9 @@ model RotexTestResult {
   sessionId    String?        @db.Char(36)
   deviceId     String?        @db.VarChar(64)
   resultId     String?        @db.Char(32)
+  firmwareSessionId String?   @db.VarChar(128)
+  firmwareStatus RotexResultStatus?
+  stopReason   String?        @db.VarChar(128)
   captureKey   String?        @db.Char(64)
   topic        String         @db.VarChar(191)
   shoulderSide ShoulderSide
@@ -289,9 +297,11 @@ model RotexTestResult {
   createdAt    DateTime       @default(now()) @db.DateTime(3)
   session      TherapySession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
   device       RotexDevice?    @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  firmwareSession RotexFirmwareSession? @relation(fields: [deviceId, firmwareSessionId], references: [deviceId, sessionId], onDelete: Restrict)
   conflicts    RotexResultConflict[]
 
   @@unique([deviceId, resultId])
+  @@index([deviceId, firmwareSessionId])
   @@index([sessionId, receivedAt])
 }
 
@@ -300,6 +310,17 @@ model RotexDevice {
   topic     String            @unique @db.VarChar(191)
   isActive  Boolean           @default(true)
   results   RotexTestResult[]
+  firmwareSessions RotexFirmwareSession[]
+}
+
+model RotexFirmwareSession {
+  deviceId   String            @db.VarChar(64)
+  sessionId  String            @db.VarChar(128)
+  captureKey String            @db.Char(64)
+  device     RotexDevice       @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  results    RotexTestResult[]
+
+  @@id([deviceId, sessionId])
 }
 
 model RotexResultConflict {

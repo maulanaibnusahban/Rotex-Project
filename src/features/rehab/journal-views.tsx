@@ -8,7 +8,7 @@ import { database } from "@/src/lib/db";
 import { requireUser } from "@/src/features/auth/session";
 import { DashboardEmpty, DashboardHeading } from "@/src/features/dashboard/sections";
 import { assignedPatient, dayKey, first, formatDate, formatTime, idField, localInput, longDate, pageNumber, pageSize, personName, sessionMovements, type Query } from "./core";
-import { appointmentLabels, clinicalNotes, clinicalRecordTitle, formatAngle, formatSessionMovements, initialAssessmentTitle, logNotes, maxSymptomOnsetLength, maxTherapySpeedLength, modeLabels, movementLabels, rotexAngleDetails, routineExamTitle, shoulderIntakeNotes, sideLabels } from "./clinical-labels";
+import { appointmentLabels, clinicalNotes, clinicalRecordTitle, formatAngle, formatSessionMovements, initialAssessmentTitle, logNotes, maxSymptomOnsetLength, maxTherapySpeedLength, modeLabels, movementLabels, rotexAngleDetails, rotexStatusLabels, routineExamTitle, shoulderIntakeNotes, sideLabels } from "./clinical-labels";
 import { MeasurementFields } from "./journal-fields";
 import { saveJournal } from "./journal-actions";
 import { appointmentRecordLinks, clinicalRecordLinkSelect, diagnosisShortcut, logShortcut, logWorkflowSelect, newLogHref } from "./journal-flow";
@@ -49,8 +49,11 @@ function ResultsTable({ results, showMethods }: { results: ReturnType<typeof ses
       <tbody>{rotex.map(result => <tr key={result.id}>
         <td>{result.movement ? movementLabels[result.movement] : "Gerakan belum dicatat"}<span className="dashboard-meta">{sideLabels[result.shoulderSide]}</span></td>
         <td>{modeLabels[result.mode]}{showMethods && <span className="dashboard-meta">{resultMethodLabels[result.method]}</span>}</td>
-        <td><dl className="work-rotex-angles">{rotexAngleDetails(result).map(({ label, value }) =>
-          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></td>
+        <td><dl className="work-rotex-angles">
+          {rotexAngleDetails(result).map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          {result.firmwareStatus && <div><dt>Status pengukuran</dt><dd>{rotexStatusLabels[result.firmwareStatus]}</dd></div>}
+          {result.stopReason && <div><dt>Alasan berhenti</dt><dd className="work-copy">{result.stopReason}</dd></div>}
+        </dl></td>
         <td><time dateTime={result.receivedAt.toISOString()}>{formatDate(result.receivedAt)}
           <span className="dashboard-meta">{formatTime(result.receivedAt)}</span></time></td>
       </tr>)}</tbody>

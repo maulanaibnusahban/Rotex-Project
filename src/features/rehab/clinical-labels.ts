@@ -1,4 +1,4 @@
-import type { AppointmentStatus, MeasurementMethod, MovementType, SessionShoulderSide, TherapyMode } from "@prisma/client";
+import type { AppointmentStatus, MeasurementMethod, MovementType, RotexResultStatus, SessionShoulderSide, TherapyMode } from "@prisma/client";
 
 export const movementLabels: Record<MovementType, string> = {
   FLEXION: "Fleksi", EXTENSION: "Ekstensi", ABDUCTION: "Abduksi", ADDUCTION: "Adduksi",
@@ -36,6 +36,7 @@ export function formatSessionMovements(rows: { movement: MovementType }[]) {
 
 export const sideLabels: Record<SessionShoulderSide, string> = { LEFT: "Kiri", RIGHT: "Kanan", BOTH: "Kedua bahu" };
 export const modeLabels: Record<TherapyMode, string> = { ACTIVE: "Aktif", PASSIVE: "Pasif" };
+export const rotexStatusLabels: Record<RotexResultStatus, string> = { PAUSED: "Sementara", COMPLETED: "Selesai" };
 export const methodLabels: Record<MeasurementMethod, string> = {
   ROTEX_HANDLE_ANGLE: "Sudut handle ROTEX",
   CALIBRATED_SHOULDER_ANGLE: "Sudut bahu setelah kalibrasi",

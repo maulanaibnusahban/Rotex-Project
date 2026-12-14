@@ -1,4 +1,4 @@
-# Integrasi ROTEX V18.1
+# Integrasi ROTEX V18.1 dan V18.5
 
 ## Arsitektur
 
@@ -15,12 +15,14 @@ Sebelumnya, parser menerima hanya `arm`, `target_angle`, dan `actual_angle`. Apl
 
 Angka harus finite, dalam rentang data perangkat 0 sampai 180 derajat. ID V18.1 terdiri dari 32 karakter heksadesimal dan diseragamkan ke huruf kecil. Field tambahan dan kunci JSON berulang ditolak. Firmware lama dengan tiga field pengukuran diterima sebagai Pasif dengan `resultId` kosong. Waktu yang ditampilkan adalah waktu server menerima paket pertama karena payload firmware tidak memuat waktu pengukuran.
 
+Firmware V18.5 saat ini mengirim `session_id`, `status`, dan `stop_reason` pada hasil Pasif. Saat jeda, firmware mengirim `PAUSED` dengan alasan `MANUAL_STOP`. Saat pengujian selesai, firmware mengirim `COMPLETED` dengan `stop_reason` bernilai `null`. Hasil Aktif tetap memakai format V18.1. Website juga menerima hasil Aktif dengan metadata sesi V18.5. `session_id` adalah pengenal teks perangkat hingga 128 karakter. Hasil tetap valid ketika `actual_angle` di bawah target. Jika firmware menyertakan `final_angle` Aktif, nilainya harus berada dalam rentang ukur dan tidak melebihi `actual_angle`.
+
 ## Penyimpanan, resend, dan akses pasien
 
 1. Topik `rotex/<device-id>/result` harus cocok dengan perangkat aktif di `RotexDevice`. Migrasi mendaftarkan `rotex-001`. Broker harus membatasi hak publish topik itu ke akun perangkat yang berwenang. Pemeriksaan topik oleh aplikasi bergantung pada ACL broker untuk menjamin asal publisher.
-2. MQTT.js tersambung via WSS dengan MQTT 5, berlangganan QoS 1, dan menolak paket retained. Paket bertanda `DUP` dengan ID firmware diteruskan ke pemeriksaan database. Untuk paket lama yang tidak ber-ID, flag `DUP` tetap diabaikan. Tiap jendela memberikan satu pratinjau yang dapat dikonfirmasi dokter. Kiriman ulang dan konflik dapat dilewati sambil menunggu pengukuran berikutnya.
+2. MQTT.js tersambung via WSS dengan MQTT 5, berlangganan QoS 1, dan menolak paket retained. Paket bertanda `DUP` dengan ID firmware diteruskan ke pemeriksaan database. Untuk paket lama yang tidak ber-ID, flag `DUP` tetap diabaikan. Pratinjau `PAUSED` V18.5 memperbarui waktu tunggu dua menit dan membuka penerimaan hasil berikutnya dari `session_id` yang sama. `COMPLETED`, paket versi lama, atau batas hasil formulir mengakhiri penerimaan. Dokter dapat mengonfirmasi beberapa hasil secara terpisah.
 3. Aplikasi melakukan `INSERT` ke `RotexTestResult` dengan unique constraint `(deviceId, resultId)`. Jika Prisma melaporkan tabrakan unique, aplikasi membaca baris pertama yang sudah tersimpan. Payload identik memakai ID internal dan waktu penerimaan baris pertama. Payload berbeda menambahkan satu catatan `RotexResultConflict` untuk hash berbeda tersebut. Sudut, mode, dan relasi hasil pertama tetap mengacu ke pengukuran yang diterima pertama kali.
-4. Hasil baru tersimpan dalam keadaan menunggu konfirmasi, dengan `sessionId` kosong dan kunci yang terikat pada dokter, pasien, serta ID formulir pertama. Setelah konfirmasi dan penyimpanan log, transaksi menautkan hasil ke sesi itu. Hasil menunggu tidak dihitung di riwayat, grafik, atau laporan. Tanpa sesi yang sah, route mengembalikan pesan pemeriksaan belum tersedia. Pengiriman saat aplikasi sedang tidak berlangganan perlu diulang saat status **Terhubung**.
+4. Hasil baru tersimpan dalam keadaan menunggu konfirmasi, dengan `sessionId` kosong dan kunci yang terikat pada dokter, pasien, serta ID formulir pertama. Untuk V18.5, pasangan perangkat dan `session_id` juga terikat pada konteks pertama. Hasil lanjutan memakai `result_id` baru. Resend memakai `result_id` yang sama. Setelah konfirmasi dan penyimpanan log, transaksi menautkan hasil ke sesi klinis. Hasil menunggu tidak dihitung di riwayat, grafik, atau laporan. Tanpa sesi yang sah, route mengembalikan pesan pemeriksaan belum tersedia. Pengiriman saat aplikasi sedang tidak berlangganan perlu diulang saat status **Terhubung**.
 5. Hasil menunggu dapat diterima kembali melalui resend dalam formulir atau draf yang sama. Tanda terima formulir berlaku selama 30 menit dan dapat diterbitkan kembali untuk hasil yang masih menunggu pada draf tersebut. ID yang sudah tampil ditepis di sisi browser, dan pemeriksaan penyimpanan tetap dilakukan di database. Jika formulir baru ditutup sebelum sempat disimpan sebagai draf, hasil yang telanjur diterima tetap berstatus menunggu dari konteks pertama. Formulir pengganti membuka konteks baru dan memerlukan pengukuran baru. Hasil yang telah ditautkan tetap berada di sesi semula ketika paket dikirim ulang.
 6. Grafik **Perkembangan ROM** memakai mode yang tercatat pada tiap hasil dan menyediakan filter **Semua**, **Aktif**, serta **Pasif**. Statistik, riwayat, grafik, dan PDF membaca hasil dari relasi sesi yang sudah difinalisasi. Hasil perangkat dengan mode berbeda dibedakan saat membuat seri grafik.
 
@@ -45,7 +47,7 @@ ACK untuk hasil yang telah ditautkan memerlukan hak publish app serta hak subscr
 ## Migrasi dan deployment
 
 1. Siapkan backup database. Hentikan instance penulis selama migrasi karena migrasi mengubah nullability dan memasang ulang foreign key dalam beberapa pernyataan DDL.
-2. Pasang dependensi lewat `npm ci` lalu jalankan `npm run db:migrate` pada database target. Migrasi menambahkan tabel perangkat, tabel konflik, unique constraint, dan kolom hasil V18.1 dengan menjaga catatan lama.
+2. Pasang dependensi lewat `npm ci` lalu jalankan `npm run db:migrate` pada database target. Migrasi V18.5 menambahkan pengelompokan sesi perangkat dan metadata opsional pada hasil. Catatan lama tetap dapat dibaca dengan metadata baru yang kosong.
 3. Pastikan topik, kredensial subscriber, dan `ROTEX_RECEIPT_SECRET` tersedia di lingkungan aplikasi. Verifikasi ACL publish pada broker untuk topik hasil tiap unit.
 4. Jalankan `npm run build` lalu mulai ulang instance Next.js. Semua replika memakai database dan kunci tanda terima yang sama. Reverse proxy perlu meneruskan respons streaming tanpa buffering.
 
@@ -64,3 +66,13 @@ Untuk uji simulator, daftarkan perangkat seperti `rotex-test` dengan topik `rote
 ```
 
 Kirim kedua paket pada jendela terpisah. Konfirmasi hasil, simpan, lalu ulangi publish menggunakan ID yang sama. Periksa jumlah hasil di riwayat dan grafik, termasuk setelah berpindah pasien.
+
+Untuk V18.5, kirim dua paket berikut dalam jendela penerimaan yang sama. Setelah `PAUSED`, ulangi paket pertama untuk memeriksa deduplikasi lalu kirim `COMPLETED`.
+
+```json
+{"session_id":"rotex-test-session-01","result_id":"c1b2c3d4e5f67890123456789abcdef0","status":"PAUSED","stop_reason":"MANUAL_STOP","mode":"PASSIVE","arm":"LEFT","target_angle":90,"actual_angle":34.2}
+```
+
+```json
+{"session_id":"rotex-test-session-01","result_id":"d1b2c3d4e5f67890123456789abcdef0","status":"COMPLETED","stop_reason":null,"mode":"PASSIVE","arm":"LEFT","target_angle":90,"actual_angle":89.9}
+```

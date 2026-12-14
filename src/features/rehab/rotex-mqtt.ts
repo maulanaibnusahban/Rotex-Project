@@ -19,9 +19,9 @@ async function closeSubscription(client: MqttClient, topic: string) {
   }
 }
 
-export async function receiveRotexResult<T>(broker: Broker, signal: AbortSignal, report: (event: RotexReceiveEvent) => void,
-  accept: (reading: RotexReading, receivedAt: Date) => Promise<T | null>) {
-  if (signal.aborted) return null;
+export async function listenForRotexResults(broker: Broker, signal: AbortSignal, report: (event: RotexReceiveEvent) => void,
+  handleReading: (reading: RotexReading, receivedAt: Date) => Promise<boolean>) {
+  if (signal.aborted) return false;
 
   const client = connect(broker.url, {
     username: broker.username,
@@ -37,7 +37,7 @@ export async function receiveRotexResult<T>(broker: Broker, signal: AbortSignal,
 
   let abort = () => {};
   try {
-    return await new Promise<T | null>((resolve, reject) => {
+    return await new Promise<boolean>((resolve, reject) => {
       let finished = false;
       let ready = false;
       let connection = 0;
@@ -47,7 +47,7 @@ export async function receiveRotexResult<T>(broker: Broker, signal: AbortSignal,
         lastEvent = type;
         report({ type });
       }
-      abort = () => { finished = true; resolve(null); };
+      abort = () => { finished = true; resolve(false); };
       signal.addEventListener("abort", abort, { once: true });
       client.on("error", (error: Error & { code?: number | string }) => {
         if (finished) return;
@@ -85,10 +85,10 @@ export async function receiveRotexResult<T>(broker: Broker, signal: AbortSignal,
         }
         if (!isRotexPublication(packet, reading.result_id)) return done();
         // MQTT.js waits for this callback before dispatching the next PUBLISH.
-        void accept(reading, new Date()).then(result => {
-          if (!finished && result !== null) {
+        void handleReading(reading, new Date()).then(shouldClose => {
+          if (!finished && shouldClose) {
             finished = true;
-            resolve(result);
+            resolve(true);
           }
         }, error => {
           if (!finished) {

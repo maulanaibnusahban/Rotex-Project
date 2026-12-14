@@ -19,13 +19,15 @@ export function rotexResultForPreview(row: RotexTestResult): RotexResult {
   return {
     id: row.id, arm: row.shoulderSide, mode: row.mode, target_angle: row.targetAngle, actual_angle: row.actualAngle,
     final_angle: row.finalAngle, result_id: row.resultId, receivedAt: row.receivedAt.toISOString(),
+    session_id: row.firmwareSessionId, status: row.firmwareStatus, stop_reason: row.stopReason,
   };
 }
 
 function payloadHash(reading: RotexReading) {
-  return createHash("sha256").update(JSON.stringify([
-    reading.mode, reading.arm, reading.target_angle, reading.actual_angle, reading.final_angle,
-  ])).digest("hex");
+  const angles = [reading.mode, reading.arm, reading.target_angle, reading.actual_angle, reading.final_angle];
+  // Keep the hash of conflicts already recorded for firmware without session metadata.
+  const payload = reading.session_id ? [...angles, reading.session_id, reading.status, reading.stop_reason] : angles;
+  return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 }
 
 function uniqueViolation(error: unknown) {
@@ -36,25 +38,45 @@ export async function recordRotexPublication(db: PrismaClient, device: DeviceTop
   if (!await registeredRotexDevice(db, device)) return { kind: "unregistered" } as const;
   const { deviceId, topic } = device;
   const resultId = reading.result_id;
+  const firmwareSessionId = reading.session_id;
+  const data = {
+    id: randomUUID(), deviceId, topic, resultId, captureKey: capture.key, movement: capture.movement, receivedAt: capture.receivedAt,
+    mode: reading.mode, shoulderSide: reading.arm, targetAngle: reading.target_angle, actualAngle: reading.actual_angle, finalAngle: reading.final_angle,
+    firmwareSessionId, firmwareStatus: reading.status, stopReason: reading.stop_reason,
+  };
+  let collision: unknown;
   try {
-    const record = await db.rotexTestResult.create({ data: {
-      id: randomUUID(), deviceId, topic, resultId, captureKey: capture.key, movement: capture.movement, receivedAt: capture.receivedAt,
-      mode: reading.mode, shoulderSide: reading.arm, targetAngle: reading.target_angle, actualAngle: reading.actual_angle, finalAngle: reading.final_angle,
-    } });
-    return { kind: "created", record } as const;
+    const record = firmwareSessionId ? await db.$transaction(async tx => {
+      // The first insert fixes the clinical context for every result in this device session.
+      await tx.$executeRaw`
+        INSERT INTO RotexFirmwareSession (deviceId, sessionId, captureKey)
+        VALUES (${deviceId}, ${firmwareSessionId}, ${capture.key})
+        ON DUPLICATE KEY UPDATE captureKey = captureKey
+      `;
+      const session = await tx.rotexFirmwareSession.findUniqueOrThrow({
+        where: { deviceId_sessionId: { deviceId, sessionId: firmwareSessionId } }, select: { captureKey: true },
+      });
+      if (session.captureKey !== capture.key) return null;
+      return tx.rotexTestResult.create({ data });
+    }) : await db.rotexTestResult.create({ data });
+    if (record) return { kind: "created", record } as const;
   } catch (error) {
     if (!resultId || !uniqueViolation(error)) throw error;
-    const record = await db.rotexTestResult.findUnique({ where: { deviceId_resultId: { deviceId, resultId } } });
-    if (!record) throw error;
-    const incomingHash = payloadHash(reading);
-    if (payloadHash(rotexResultForPreview(record)) === incomingHash) return { kind: "identical", record } as const;
-    try {
-      await db.rotexResultConflict.create({ data: { originalId: record.id, payloadHash: incomingHash } });
-    } catch (conflictError) {
-      if (!uniqueViolation(conflictError)) throw conflictError;
-    }
-    return { kind: "conflict" } as const;
+    collision = error;
   }
+  const original = resultId && await db.rotexTestResult.findUnique({ where: { deviceId_resultId: { deviceId, resultId } } });
+  if (!original) {
+    if (collision) throw collision;
+    return { kind: "other-session" } as const;
+  }
+  const incomingHash = payloadHash(reading);
+  if (payloadHash(rotexResultForPreview(original)) === incomingHash) return { kind: "identical", record: original } as const;
+  try {
+    await db.rotexResultConflict.create({ data: { originalId: original.id, payloadHash: incomingHash } });
+  } catch (error) {
+    if (!uniqueViolation(error)) throw error;
+  }
+  return { kind: "conflict" } as const;
 }
 
 export async function attachRotexResults(tx: Prisma.TransactionClient, resultIds: string[], sessionId: string, captureKey: string) {

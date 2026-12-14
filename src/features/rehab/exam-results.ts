@@ -11,7 +11,10 @@ export const testResultSelect = {
   },
   rotexResults: {
     orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
-    select: { id: true, movement: true, shoulderSide: true, mode: true, targetAngle: true, actualAngle: true, finalAngle: true, receivedAt: true },
+    select: {
+      id: true, movement: true, shoulderSide: true, mode: true, targetAngle: true, actualAngle: true, finalAngle: true, receivedAt: true,
+      firmwareStatus: true, stopReason: true,
+    },
   },
 } satisfies Prisma.TherapySessionSelect;
 
