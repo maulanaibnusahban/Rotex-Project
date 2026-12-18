@@ -88,6 +88,8 @@ test("ROTEX persists firmware results idempotently in MySQL or MariaDB", { skip:
         assert.equal(await db.rotexTestResult.count({ where: { deviceId: device.deviceId, resultId: reading.result_id } }), 1);
         assert.equal(result.record.targetAngle, reading.target_angle);
         assert.equal(result.record.finalAngle, reading.final_angle);
+        assert.equal(result.record.speedLevel, null);
+        assert.equal(result.record.selectedSpeedLevel, null);
         assert(await attach(result.record.id, oldSession, capture));
       });
     }
@@ -214,6 +216,36 @@ test("ROTEX persists firmware results idempotently in MySQL or MariaDB", { skip:
       ]);
       assert.deepEqual(results.map(item => item.kind).sort(), ["created", "other-session"]);
       assert.equal(await db.rotexTestResult.count({ where: { deviceId: device.deviceId, firmwareSessionId: reading.session_id } }), 1);
+    });
+
+    await t.test("V18.6 preserves applied and selected levels across pause, completion and resend", async () => {
+      const paused = decode({
+        ...passive, mode: "PASSIVE", result_id: wireId(), session_id: wireId(), status: "PAUSED", stop_reason: "MANUAL_STOP",
+        actual_angle: 31.2, speed_level: 2, selected_speed_level: 4,
+      });
+      const completed = { ...paused, result_id: wireId(), status: "COMPLETED", stop_reason: null, speed_level: 4 };
+      const first = await record(paused);
+      assert.equal(first.kind, "created");
+      assert.equal((await record(completed, otherCapture)).kind, "other-session");
+      const last = await record(completed, { ...capture, receivedAt: new Date(receivedAt.getTime() + 1000) });
+      assert.equal(last.kind, "created");
+      for (const reading of [paused, completed]) {
+        const resends = await Promise.all(Array.from({ length: 10 }, () => record(reading)));
+        assert(resends.every(item => item.kind === "identical"));
+      }
+      assert.equal((await record({ ...paused, speed_level: 1 })).kind, "conflict");
+      assert.equal((await record({ ...paused, selected_speed_level: 5 })).kind, "conflict");
+      assert.equal(await db.rotexResultConflict.count({ where: { originalId: first.record.id } }), 2);
+      const results = await db.rotexTestResult.findMany({
+        where: { deviceId: device.deviceId, firmwareSessionId: paused.session_id }, orderBy: { receivedAt: "asc" },
+        select: { firmwareStatus: true, speedLevel: true, selectedSpeedLevel: true },
+      });
+      assert.deepEqual(results, [
+        { firmwareStatus: "PAUSED", speedLevel: 2, selectedSpeedLevel: 4 },
+        { firmwareStatus: "COMPLETED", speedLevel: 4, selectedSpeedLevel: 4 },
+      ]);
+      const ids = [first.record.id, last.record.id];
+      assert(await db.$transaction(tx => attachRotexResults(tx, ids, oldSession.id, capture.key)));
     });
   } finally {
     const deviceIds = [device.deviceId, otherDevice.deviceId];

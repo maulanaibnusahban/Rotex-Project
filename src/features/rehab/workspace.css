@@ -288,6 +288,15 @@
   overflow-wrap: anywhere;
 }
 
+.work-results-table tbody:not(:last-child) tr:last-child td {
+  border-bottom: 1px solid var(--border);
+}
+
+.work-results-table th[scope="rowgroup"] .dashboard-meta {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 .work-rotex-angles > div {
   display: flex;
   flex-wrap: wrap;

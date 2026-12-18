@@ -8,13 +8,13 @@ import { database } from "@/src/lib/db";
 import { requireUser } from "@/src/features/auth/session";
 import { DashboardEmpty, DashboardHeading } from "@/src/features/dashboard/sections";
 import { assignedPatient, dayKey, first, formatDate, formatTime, idField, localInput, longDate, pageNumber, pageSize, personName, sessionMovements, type Query } from "./core";
-import { appointmentLabels, clinicalNotes, clinicalRecordTitle, formatAngle, formatSessionMovements, initialAssessmentTitle, logNotes, maxSymptomOnsetLength, maxTherapySpeedLength, modeLabels, movementLabels, rotexAngleDetails, rotexStatusLabels, routineExamTitle, shoulderIntakeNotes, sideLabels } from "./clinical-labels";
+import { appointmentLabels, clinicalNotes, clinicalRecordTitle, formatAngle, formatSessionMovements, groupRotexCheckpoints, initialAssessmentTitle, logNotes, maxSymptomOnsetLength, maxTherapySpeedLength, modeLabels, movementLabels, rotexAngleDetails, rotexSpeedDetails, rotexStatusLabels, routineExamTitle, shoulderIntakeNotes, sideLabels } from "./clinical-labels";
 import { MeasurementFields } from "./journal-fields";
 import { saveJournal } from "./journal-actions";
 import { appointmentRecordLinks, clinicalRecordLinkSelect, diagnosisShortcut, logShortcut, logWorkflowSelect, newLogHref } from "./journal-flow";
 import { RotexCaptureFields } from "./rotex-capture-fields";
 import { getRotexConfig, rotexBatchLimit } from "./rotex-protocol";
-import { resultMethodLabels, sessionTestResults, testResultSelect } from "./exam-results";
+import { resultMethodLabels, rotexSpeedHistory, sessionTestResults, testResultSelect } from "./exam-results";
 import { Field, FieldNote, WorkForm } from "./work-form";
 import { Pagination, WorkPanel } from "./view";
 
@@ -46,17 +46,22 @@ function ResultsTable({ results, showMethods }: { results: ReturnType<typeof ses
     </table></div>}
     {rotex.length > 0 && <div className="dashboard-table-container"><table className="dashboard-table work-table work-results-table">
       <thead><tr><th scope="col">Gerakan / sisi</th><th scope="col">Mode terapi</th><th scope="col">Hasil uji</th><th scope="col">Diterima (WIB)</th></tr></thead>
-      <tbody>{rotex.map(result => <tr key={result.id}>
+      {groupRotexCheckpoints(rotex).map(({ key, rows, speedSequence }) => <tbody key={key}>
+      {speedSequence && <tr><th scope="rowgroup" colSpan={4}>
+        Sesi ROTEX <span className="dashboard-meta">Level nominal {speedSequence}</span>
+      </th></tr>}
+      {rows.map(result => <tr key={result.id}>
         <td>{result.movement ? movementLabels[result.movement] : "Gerakan belum dicatat"}<span className="dashboard-meta">{sideLabels[result.shoulderSide]}</span></td>
         <td>{modeLabels[result.mode]}{showMethods && <span className="dashboard-meta">{resultMethodLabels[result.method]}</span>}</td>
         <td><dl className="work-rotex-angles">
           {rotexAngleDetails(result).map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          {rotexSpeedDetails(result).map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           {result.firmwareStatus && <div><dt>Status pengukuran</dt><dd>{rotexStatusLabels[result.firmwareStatus]}</dd></div>}
           {result.stopReason && <div><dt>Alasan berhenti</dt><dd className="work-copy">{result.stopReason}</dd></div>}
         </dl></td>
         <td><time dateTime={result.receivedAt.toISOString()}>{formatDate(result.receivedAt)}
           <span className="dashboard-meta">{formatTime(result.receivedAt)}</span></time></td>
-      </tr>)}</tbody>
+      </tr>)}</tbody>)}
     </table></div>}
   </>;
 }
@@ -310,7 +315,7 @@ export async function DoctorJournals({ query }: { query: Query }) {
     db.therapySession.count({ where }),
     db.therapySession.findMany({
       where, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize,
-      select: { id: true, therapyAt: true, status: true, isInitialAssessment: true, patient: { select: personName } },
+      select: { id: true, therapyAt: true, status: true, isInitialAssessment: true, patient: { select: personName }, rotexResults: rotexSpeedHistory },
     }),
   ]);
   return <div className="dashboard-overview">
@@ -329,7 +334,10 @@ export async function DoctorJournals({ query }: { query: Query }) {
         <tbody>{rows.map(row => <tr key={row.id}>
           <td><Link className="text-link" href={"/doctor/journals/" + row.id}>{row.patient.user.name}</Link>
             <span className="dashboard-meta">{clinicalRecordTitle(row.isInitialAssessment)}</span></td>
-          <td>{formatDate(row.therapyAt)}<span className="dashboard-meta">{formatTime(row.therapyAt)} WIB</span></td><td>{row.status === JournalStatus.DRAFT ? "Draf" : "Final"}</td>
+          <td>{formatDate(row.therapyAt)}<span className="dashboard-meta">{formatTime(row.therapyAt)} WIB</span>
+            {groupRotexCheckpoints(row.rotexResults).map(({ key, speedSequence }) => speedSequence &&
+              <span key={key} className="dashboard-meta work-copy">Level nominal {speedSequence}</span>)}
+          </td><td>{row.status === JournalStatus.DRAFT ? "Draf" : "Final"}</td>
         </tr>)}</tbody>
       </table>}
       <Pagination query={query} total={count} page={page} size={pageSize} />

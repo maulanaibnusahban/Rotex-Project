@@ -4,15 +4,24 @@ import { methodLabels } from "./clinical-labels";
 export const rotexResultMethod = "ROTEX_TEST" as const;
 export const resultMethodLabels = { ...methodLabels, [rotexResultMethod]: "Hasil uji ROTEX" };
 
+const checkpointOrder = [{ receivedAt: "asc" }, { id: "asc" }] satisfies Prisma.RotexTestResultOrderByWithRelationInput[];
+const speedCheckpointFields = {
+  id: true, deviceId: true, firmwareSessionId: true, speedLevel: true, selectedSpeedLevel: true,
+} satisfies Prisma.RotexTestResultSelect;
+
+export const rotexSpeedHistory = {
+  where: { speedLevel: { not: null } }, orderBy: checkpointOrder, select: speedCheckpointFields,
+} satisfies Prisma.RotexTestResultFindManyArgs;
+
 export const testResultSelect = {
   measurements: {
     orderBy: [{ movement: "asc" }, { id: "asc" }],
     select: { id: true, movement: true, shoulderSide: true, degrees: true, targetAngle: true, method: true, methodNotes: true, mode: true },
   },
   rotexResults: {
-    orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
+    orderBy: checkpointOrder,
     select: {
-      id: true, movement: true, shoulderSide: true, mode: true, targetAngle: true, actualAngle: true, finalAngle: true, receivedAt: true,
+      ...speedCheckpointFields, movement: true, shoulderSide: true, mode: true, targetAngle: true, actualAngle: true, finalAngle: true, receivedAt: true,
       firmwareStatus: true, stopReason: true,
     },
   },

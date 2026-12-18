@@ -20,13 +20,17 @@ export function rotexResultForPreview(row: RotexTestResult): RotexResult {
     id: row.id, arm: row.shoulderSide, mode: row.mode, target_angle: row.targetAngle, actual_angle: row.actualAngle,
     final_angle: row.finalAngle, result_id: row.resultId, receivedAt: row.receivedAt.toISOString(),
     session_id: row.firmwareSessionId, status: row.firmwareStatus, stop_reason: row.stopReason,
+    speed_level: row.speedLevel, selected_speed_level: row.selectedSpeedLevel,
   };
 }
 
 function payloadHash(reading: RotexReading) {
   const angles = [reading.mode, reading.arm, reading.target_angle, reading.actual_angle, reading.final_angle];
-  // Keep the hash of conflicts already recorded for firmware without session metadata.
+  // Preserve conflict hashes for results from earlier firmware versions.
   const payload = reading.session_id ? [...angles, reading.session_id, reading.status, reading.stop_reason] : angles;
+  if (reading.speed_level !== null || reading.selected_speed_level !== null) {
+    payload.push(reading.speed_level, reading.selected_speed_level);
+  }
   return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 }
 
@@ -43,6 +47,7 @@ export async function recordRotexPublication(db: PrismaClient, device: DeviceTop
     id: randomUUID(), deviceId, topic, resultId, captureKey: capture.key, movement: capture.movement, receivedAt: capture.receivedAt,
     mode: reading.mode, shoulderSide: reading.arm, targetAngle: reading.target_angle, actualAngle: reading.actual_angle, finalAngle: reading.final_angle,
     firmwareSessionId, firmwareStatus: reading.status, stopReason: reading.stop_reason,
+    speedLevel: reading.speed_level, selectedSpeedLevel: reading.selected_speed_level,
   };
   let collision: unknown;
   try {

@@ -26,6 +26,47 @@ export function rotexAngleDetails({ mode, targetAngle, actualAngle, finalAngle }
   ];
 }
 
+const nominalSpeeds = [1.88, 2.25, 2.65, 3.21, 3.75, 4.50];
+const formatNominalSpeed = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format;
+
+export type RotexSpeedLevels = { speedLevel: number | null; selectedSpeedLevel: number | null };
+
+function speedLevelLabel(level: number | null) {
+  const rate = level === null ? undefined : nominalSpeeds[level - 1];
+  return rate === undefined ? null : `Level ${level} (${formatNominalSpeed(rate)}°/s)`;
+}
+
+export function rotexSpeedDetails({ speedLevel, selectedSpeedLevel }: RotexSpeedLevels) {
+  const used = speedLevelLabel(speedLevel);
+  const selected = selectedSpeedLevel === speedLevel ? null : speedLevelLabel(selectedSpeedLevel);
+  return [
+    ...(used ? [{ label: "Nominal segmen terakhir", value: used }] : []),
+    ...(selected ? [{ label: "Nominal pilihan operator", value: selected }] : []),
+  ];
+}
+
+type RotexCheckpoint = RotexSpeedLevels & { id: string; deviceId: string | null; firmwareSessionId: string | null };
+
+export function groupRotexCheckpoints<T extends RotexCheckpoint>(checkpoints: readonly T[]) {
+  const groups = new Map<string, T[]>();
+  for (const checkpoint of checkpoints) {
+    const key = checkpoint.firmwareSessionId ? JSON.stringify([checkpoint.deviceId, checkpoint.firmwareSessionId]) : checkpoint.id;
+    const group = groups.get(key);
+    if (group) group.push(checkpoint);
+    else groups.set(key, [checkpoint]);
+  }
+  return Array.from(groups, ([key, rows]) => {
+    const steps: string[] = [];
+    for (const { speedLevel, selectedSpeedLevel } of rows) {
+      const used = speedLevelLabel(speedLevel);
+      const selected = selectedSpeedLevel === speedLevel ? null : speedLevelLabel(selectedSpeedLevel);
+      const step = [used, selected && `pilihan operator ${selected}`].filter(Boolean).join(", ");
+      if (step && steps.at(-1) !== step) steps.push(step);
+    }
+    return { key, rows, speedSequence: steps.join(" lalu ") };
+  });
+}
+
 export function clinicalRecordTitle(isInitialAssessment: boolean) {
   return isInitialAssessment ? initialAssessmentTitle : routineExamTitle;
 }

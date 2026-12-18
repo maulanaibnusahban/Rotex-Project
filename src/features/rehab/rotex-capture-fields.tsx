@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { modeLabels, movementLabels, rotexAngleDetails, rotexStatusLabels, sideLabels } from "./clinical-labels";
+import { groupRotexCheckpoints, modeLabels, movementLabels, rotexAngleDetails, rotexSpeedDetails, rotexStatusLabels, sideLabels } from "./clinical-labels";
 import type { RotexReceiveEvent, RotexResult, RotexScope } from "./rotex-protocol";
 import { Field, FieldNote } from "./work-form";
 
@@ -20,8 +20,11 @@ const noticeLabels = {
 };
 const captureTime = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
 
-function resultAngles(result: RotexResult) {
-  return rotexAngleDetails({ mode: result.mode, targetAngle: result.target_angle, actualAngle: result.actual_angle, finalAngle: result.final_angle });
+function resultDetails(result: RotexResult) {
+  return [
+    ...rotexAngleDetails({ mode: result.mode, targetAngle: result.target_angle, actualAngle: result.actual_angle, finalAngle: result.final_angle }),
+    ...rotexSpeedDetails({ speedLevel: result.speed_level, selectedSpeedLevel: result.selected_speed_level }),
+  ];
 }
 
 export function RotexCaptureFields({ scope, enabled, limit, manual, therapyModeField }: {
@@ -135,6 +138,11 @@ export function RotexCaptureFields({ scope, enabled, limit, manual, therapyModeF
     }
   }
 
+  const speedSessions = groupRotexCheckpoints([...previews, ...confirmed].map(({ result }) => ({
+    id: result.id, deviceId: null, firmwareSessionId: result.session_id, receivedAt: result.receivedAt,
+    speedLevel: result.speed_level, selectedSpeedLevel: result.selected_speed_level,
+  })).sort((a, b) => a.receivedAt.localeCompare(b.receivedAt)));
+
   return <section className="work-subsection" aria-label="Hasil uji">
     <h3>Hasil uji</h3>
     <div className="work-grid work-exam-fields">
@@ -168,6 +176,8 @@ export function RotexCaptureFields({ scope, enabled, limit, manual, therapyModeF
           : <button type="button" className="button button-secondary" onClick={stop}>Berhenti menerima</button>}
       </div>}
       {status === "idle" && confirmed.length >= limit && <p className="dashboard-meta">Simpan draf untuk menerima hasil berikutnya.</p>}
+      {speedSessions.map(({ key, rows, speedSequence }) => rows.length > 1 && speedSequence &&
+        <p key={key} className="dashboard-meta">Urutan level nominal sesi ROTEX {speedSequence}</p>)}
       {previews.map(preview => <div className="work-measurement" key={preview.result.id}>
         <dl className="account-details work-grid">
           <div><dt>Gerakan</dt><dd>{movementLabels[preview.movement]}</dd></div>
@@ -175,7 +185,7 @@ export function RotexCaptureFields({ scope, enabled, limit, manual, therapyModeF
           <div><dt>Sisi bahu</dt><dd>{sideLabels[preview.result.arm]}</dd></div>
           {preview.result.status && <div><dt>Status pengukuran</dt><dd>{rotexStatusLabels[preview.result.status]}</dd></div>}
           {preview.result.stop_reason && <div><dt>Alasan berhenti</dt><dd>{preview.result.stop_reason}</dd></div>}
-          {resultAngles(preview.result).map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          {resultDetails(preview.result).map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           <div><dt>Diterima</dt><dd>{captureTime.format(new Date(preview.result.receivedAt))} WIB</dd></div>
         </dl>
         <p className="dashboard-meta">Cocokkan hasil dengan pengujian pasien pada formulir ini.</p>
@@ -198,7 +208,7 @@ export function RotexCaptureFields({ scope, enabled, limit, manual, therapyModeF
         {confirmed.map(({ receipt, movement: resultMovement, result }) => <li key={result.id}>
           <input type="hidden" name="rotexReceipt" value={receipt} />
           <strong>{movementLabels[resultMovement]} · {sideLabels[result.arm]} · {modeLabels[result.mode]}{result.status && ` · ${rotexStatusLabels[result.status]}`}</strong>
-          <span className="dashboard-meta">{resultAngles(result).map(({ label, value }) => label + " " + value).join(" · ")}</span>
+          <span className="dashboard-meta">{resultDetails(result).map(({ label, value }) => label + " " + value).join(" · ")}</span>
           <button type="button" className="text-link" aria-label={`Hapus hasil ${sideLabels[result.arm]} pukul ${new Date(result.receivedAt).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta" })}`} onClick={() => {
             setConfirmed(current => current.filter(item => item.result.id !== result.id));
           }}>Hapus dari isian</button>

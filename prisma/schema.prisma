@@ -285,6 +285,8 @@ model RotexTestResult {
   firmwareSessionId String?   @db.VarChar(128)
   firmwareStatus RotexResultStatus?
   stopReason   String?        @db.VarChar(128)
+  speedLevel   Int?           @db.UnsignedTinyInt
+  selectedSpeedLevel Int?     @db.UnsignedTinyInt
   captureKey   String?        @db.Char(64)
   topic        String         @db.VarChar(191)
   shoulderSide ShoulderSide

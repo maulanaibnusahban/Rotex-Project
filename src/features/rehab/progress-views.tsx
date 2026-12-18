@@ -5,11 +5,11 @@ import { database } from "@/src/lib/db";
 import { requireUser } from "@/src/features/auth/session";
 import { DashboardEmpty, DashboardHeading } from "@/src/features/dashboard/sections";
 import { first, formatDate, formatTime, longDate, pageNumber, pageSize, personName, type Query } from "./core";
-import { formatAngle, initialAssessmentTitle, modeLabels, movementLabels, routineExamTitle, sideLabels } from "./clinical-labels";
+import { formatAngle, groupRotexCheckpoints, initialAssessmentTitle, modeLabels, movementLabels, rotexSpeedDetails, routineExamTitle, sideLabels } from "./clinical-labels";
 import { finalDiagnosis, finalLogs } from "./journal-flow";
 import { getFilters, getPeriod, patientScope, readProgress, reportLink, reportSubject, type ChartFilters, type RomSeries } from "./progress-data";
 import { RomChart } from "./rom-chart";
-import { resultMethodLabels } from "./exam-results";
+import { resultMethodLabels, rotexSpeedHistory } from "./exam-results";
 import { Field } from "./work-form";
 import { Pagination, WorkPanel } from "./view";
 
@@ -49,7 +49,8 @@ function SeriesPanel({ series, journalBase }: { series: RomSeries; journalBase: 
       <table className="dashboard-table"><thead><tr><th scope="col">Tanggal pemeriksaan</th><th scope="col">Sudut aktual</th><th scope="col">Dokter</th></tr></thead>
         <tbody>{points.map(point => <tr key={point.id}>
           <td><Link className="text-link" href={journalBase + point.journalId}>{formatDate(new Date(point.timestamp))}</Link><span className="dashboard-meta">{formatTime(new Date(point.timestamp))} WIB</span></td>
-          <td>{formatAngle(point.degrees)}°</td><td>{point.doctor}</td>
+          <td>{formatAngle(point.degrees)}°{rotexSpeedDetails(point).map(({ label, value }) =>
+            <span key={label} className="dashboard-meta work-copy">{label} {value}</span>)}</td><td>{point.doctor}</td>
         </tr>)}</tbody>
       </table>
     </details>
@@ -88,7 +89,7 @@ export async function PatientHistory({ query }: { query: Query }) {
     period ? Promise.all([
       db.therapySession.count({ where }),
       db.therapySession.findMany({ where, orderBy: [{ therapyAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize,
-        select: { ...recordSelect, _count: { select: { measurements: true, rotexResults: true } } } }),
+        select: { ...recordSelect, rotexResults: rotexSpeedHistory, _count: { select: { measurements: true, rotexResults: true } } } }),
     ]) : [0, []] as const,
   ]);
   return <div className="dashboard-overview">
@@ -109,7 +110,10 @@ export async function PatientHistory({ query }: { query: Query }) {
             <tbody>{rows.map(item => <tr key={item.id}>
               <td><Link className="text-link" href={"/patient/journals/" + item.id}>{longDate(item.therapyAt)}</Link>
                 <span className="dashboard-meta">{formatTime(item.therapyAt)} WIB</span></td>
-              <td>{item.doctor.user.name}</td><td>{item._count.measurements + item._count.rotexResults}</td>
+              <td>{item.doctor.user.name}</td><td>{item._count.measurements + item._count.rotexResults}
+                {groupRotexCheckpoints(item.rotexResults).map(({ key, speedSequence }) => speedSequence &&
+                  <span key={key} className="dashboard-meta work-copy">Level nominal {speedSequence}</span>)}
+              </td>
             </tr>)}</tbody>
           </table>}
       <Pagination query={query} total={count} page={page} size={pageSize} />

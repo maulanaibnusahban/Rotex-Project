@@ -1,4 +1,4 @@
-# Integrasi ROTEX V18.1 dan V18.5
+# Integrasi ROTEX V18.1, V18.5, dan V18.6
 
 ## Arsitektur
 
@@ -16,6 +16,17 @@ Sebelumnya, parser menerima hanya `arm`, `target_angle`, dan `actual_angle`. Apl
 Angka harus finite, dalam rentang data perangkat 0 sampai 180 derajat. ID V18.1 terdiri dari 32 karakter heksadesimal dan diseragamkan ke huruf kecil. Field tambahan dan kunci JSON berulang ditolak. Firmware lama dengan tiga field pengukuran diterima sebagai Pasif dengan `resultId` kosong. Waktu yang ditampilkan adalah waktu server menerima paket pertama karena payload firmware tidak memuat waktu pengukuran.
 
 Firmware V18.5 saat ini mengirim `session_id`, `status`, dan `stop_reason` pada hasil Pasif. Saat jeda, firmware mengirim `PAUSED` dengan alasan `MANUAL_STOP`. Saat pengujian selesai, firmware mengirim `COMPLETED` dengan `stop_reason` bernilai `null`. Hasil Aktif tetap memakai format V18.1. Website juga menerima hasil Aktif dengan metadata sesi V18.5. `session_id` adalah pengenal teks perangkat hingga 128 karakter. Hasil tetap valid ketika `actual_angle` di bawah target. Jika firmware menyertakan `final_angle` Aktif, nilainya harus berada dalam rentang ukur dan tidak melebihi `actual_angle`.
+
+V18.6 menambahkan dua bilangan bulat dari 1 sampai 6 pada hasil Pasif. `speed_level` mencatat level yang dipakai pada segmen terakhir dan `selected_speed_level` mencatat pilihan operator yang berlaku ketika hasil dicatat. Website mengurutkan kedua nilai berdasarkan waktu penerimaan dalam setiap `session_id`. Hasil Aktif dan paket lama disimpan dengan kedua kolom bernilai `null`.
+
+| Level | Kecepatan nominal firmware |
+| --- | --- |
+| 1 | 1,88°/s |
+| 2 | 2,25°/s |
+| 3 | 2,65°/s |
+| 4 | 3,21°/s |
+| 5 | 3,75°/s |
+| 6 | 4,50°/s |
 
 ## Penyimpanan, resend, dan akses pasien
 
@@ -47,7 +58,7 @@ ACK untuk hasil yang telah ditautkan memerlukan hak publish app serta hak subscr
 ## Migrasi dan deployment
 
 1. Siapkan backup database. Hentikan instance penulis selama migrasi karena migrasi mengubah nullability dan memasang ulang foreign key dalam beberapa pernyataan DDL.
-2. Pasang dependensi lewat `npm ci` lalu jalankan `npm run db:migrate` pada database target. Migrasi V18.5 menambahkan pengelompokan sesi perangkat dan metadata opsional pada hasil. Catatan lama tetap dapat dibaca dengan metadata baru yang kosong.
+2. Pasang dependensi lewat `npm ci` lalu jalankan `npm run db:migrate` pada database target. Migrasi V18.5 menambahkan pengelompokan sesi perangkat. Migrasi V18.6 menambahkan dua kolom level kecepatan nullable dengan mempertahankan data hasil lama.
 3. Pastikan topik, kredensial subscriber, dan `ROTEX_RECEIPT_SECRET` tersedia di lingkungan aplikasi. Verifikasi ACL publish pada broker untuk topik hasil tiap unit.
 4. Jalankan `npm run build` lalu mulai ulang instance Next.js. Semua replika memakai database dan kunci tanda terima yang sama. Reverse proxy perlu meneruskan respons streaming tanpa buffering.
 
@@ -76,3 +87,5 @@ Untuk V18.5, kirim dua paket berikut dalam jendela penerimaan yang sama. Setelah
 ```json
 {"session_id":"rotex-test-session-01","result_id":"d1b2c3d4e5f67890123456789abcdef0","status":"COMPLETED","stop_reason":null,"mode":"PASSIVE","arm":"LEFT","target_angle":90,"actual_angle":89.9}
 ```
+
+Untuk uji V18.6, gunakan `speed_level` 2 dan `selected_speed_level` 4 pada `PAUSED`, lalu gunakan level 4 pada kedua field saat `COMPLETED`. Pastikan pratinjau membedakan nominal segmen dari pilihan operator dan riwayat menampilkan perubahan level dalam satu sesi.

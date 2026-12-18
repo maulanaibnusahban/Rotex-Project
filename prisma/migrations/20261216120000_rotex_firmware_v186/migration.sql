@@ -1,0 +1,3 @@
+ALTER TABLE `RotexTestResult`
+    ADD COLUMN `speedLevel` TINYINT UNSIGNED NULL,
+    ADD COLUMN `selectedSpeedLevel` TINYINT UNSIGNED NULL;

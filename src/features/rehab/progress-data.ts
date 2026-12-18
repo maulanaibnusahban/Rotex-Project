@@ -2,7 +2,7 @@ import { JournalStatus, MeasurementMethod, MovementType, Role, ShoulderSide, The
 import { z } from "zod";
 import { database } from "@/src/lib/db";
 import { assignedPatient, dayKey, dayMs, first, idField, parseLocal, personName, type Query } from "./core";
-import { modeLabels, movementLabels, sideLabels } from "./clinical-labels";
+import { modeLabels, movementLabels, sideLabels, type RotexSpeedLevels } from "./clinical-labels";
 import { resultMethodLabels, rotexResultMethod, sessionTestResults, testResultSelect } from "./exam-results";
 
 export type ReportActor = { id: string; role: Role };
@@ -55,7 +55,7 @@ export const finalJournalSelect = {
   id: true, therapyAt: true, mode: true, doctor: { select: personName }, ...testResultSelect,
 } satisfies Prisma.TherapySessionSelect;
 type MeasuredJournal = Prisma.TherapySessionGetPayload<{ select: typeof finalJournalSelect }>;
-export type RomPoint = { id: string; journalId: string; timestamp: number; degrees: number; doctor: string };
+export type RomPoint = RotexSpeedLevels & { id: string; journalId: string; timestamp: number; degrees: number; doctor: string };
 export type RomSeries = { key: string; label: string; points: RomPoint[] };
 
 export function groupRom(journals: MeasuredJournal[], filters: ChartFilters, role: Role): RomSeries[] {
@@ -76,6 +76,7 @@ export function groupRom(journals: MeasuredJournal[], filters: ChartFilters, rol
     const series = grouped.get(key) ?? { key, label, points: [] };
     series.points.push({
       id: row.id, journalId: journal.id, timestamp: journal.therapyAt.getTime(), degrees: row.actualAngle, doctor: journal.doctor.user.name,
+      speedLevel: row.receivedAt ? row.speedLevel : null, selectedSpeedLevel: row.receivedAt ? row.selectedSpeedLevel : null,
     });
     grouped.set(key, series);
   }

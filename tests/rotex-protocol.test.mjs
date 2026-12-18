@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
+import { groupRotexCheckpoints, rotexSpeedDetails } from "../src/features/rehab/clinical-labels.ts";
 import { isRotexPublication, parseRotexReading, rotexDeviceId, rotexRequestSchema, sealRotexReceipt, verifyRotexReceipt } from "../src/features/rehab/rotex-protocol.ts";
 
 const sample = { arm: "RIGHT", target_angle: 90, actual_angle: 89.1 };
 const sampleId = "a1b2c3d4e5f67890123456789abcdef0";
 const v181Reading = { ...sample, mode: "PASSIVE", result_id: null, final_angle: null };
 const noSession = { session_id: null, status: null, stop_reason: null };
-const legacy = { ...v181Reading, ...noSession };
+const noSpeed = { speed_level: null, selected_speed_level: null };
+const legacy = { ...v181Reading, ...noSession, ...noSpeed };
 const v185Packet = { ...sample, mode: "PASSIVE", result_id: sampleId, session_id: "device-session-01", status: "PAUSED", stop_reason: "USER_PAUSE" };
+const v186Packet = { ...v185Packet, speed_level: 2, selected_speed_level: 4 };
 const parse = value => parseRotexReading(Buffer.from(value));
 
 test("ROTEX supports legacy PASSIVE packets and normalizes V18.1 PASSIVE IDs", () => {
@@ -20,22 +23,49 @@ test("ROTEX supports legacy PASSIVE packets and normalizes V18.1 PASSIVE IDs", (
 
 test("ROTEX distinguishes missing, null and zero ACTIVE target values", () => {
   const active = { mode: "ACTIVE", arm: "LEFT", actual_angle: 89.1, final_angle: 65.7, result_id: sampleId };
-  assert.deepEqual(parse(JSON.stringify(active)), { ...active, ...noSession, target_angle: null });
-  assert.deepEqual(parse(JSON.stringify({ ...active, target_angle: null })), { ...active, ...noSession, target_angle: null });
-  assert.deepEqual(parse(JSON.stringify({ ...active, target_angle: 0 })), { ...active, ...noSession, target_angle: 0 });
+  assert.deepEqual(parse(JSON.stringify(active)), { ...active, ...noSession, ...noSpeed, target_angle: null });
+  assert.deepEqual(parse(JSON.stringify({ ...active, target_angle: null })), { ...active, ...noSession, ...noSpeed, target_angle: null });
+  assert.deepEqual(parse(JSON.stringify({ ...active, target_angle: 0 })), { ...active, ...noSession, ...noSpeed, target_angle: 0 });
 });
 
 test("ROTEX V18.5 accepts PAUSED or COMPLETED results below target", () => {
   const paused = { ...v185Packet, actual_angle: 25.6 };
-  assert.deepEqual(parse(JSON.stringify(paused)), { ...paused, final_angle: null });
+  assert.deepEqual(parse(JSON.stringify(paused)), { ...paused, ...noSpeed, final_angle: null });
   const completed = { ...paused, status: "COMPLETED", actual_angle: 61.2, final_angle: 61.1, stop_reason: "USER_STOP" };
-  assert.deepEqual(parse(JSON.stringify(completed)), completed);
+  assert.deepEqual(parse(JSON.stringify(completed)), { ...completed, ...noSpeed });
   const active = { ...paused, mode: "ACTIVE", target_angle: null, final_angle: 10 };
-  assert.deepEqual(parse(JSON.stringify(active)), active);
-  assert.deepEqual(parse(JSON.stringify({ ...active, final_angle: undefined, stop_reason: null })), { ...active, final_angle: null, stop_reason: null });
+  assert.deepEqual(parse(JSON.stringify(active)), { ...active, ...noSpeed });
+  assert.deepEqual(parse(JSON.stringify({ ...active, final_angle: undefined, stop_reason: null })), { ...active, ...noSpeed, final_angle: null, stop_reason: null });
   const completedActive = { ...active, status: "COMPLETED", target_angle: 90 };
-  assert.deepEqual(parse(JSON.stringify(completedActive)), completedActive);
-  assert.deepEqual(parse(JSON.stringify({ ...completedActive, final_angle: undefined })), { ...completedActive, final_angle: null });
+  assert.deepEqual(parse(JSON.stringify(completedActive)), { ...completedActive, ...noSpeed });
+  assert.deepEqual(parse(JSON.stringify({ ...completedActive, final_angle: undefined })), { ...completedActive, ...noSpeed, final_angle: null });
+});
+
+test("ROTEX V18.6 requires both speed levels on updated PASSIVE checkpoints", () => {
+  assert.deepEqual(parse(JSON.stringify(v186Packet)), { ...v186Packet, final_angle: null });
+  const completed = { ...v186Packet, status: "COMPLETED", stop_reason: null, speed_level: 6, selected_speed_level: 1 };
+  assert.deepEqual(parse(JSON.stringify(completed)), { ...completed, final_angle: null });
+  for (const field of ["speed_level", "selected_speed_level"]) {
+    for (const invalid of [0, 7, 2.5, "2", null, undefined]) {
+      assert.equal(parse(JSON.stringify({ ...v186Packet, [field]: invalid })), null);
+    }
+  }
+  assert.equal(parse(JSON.stringify({ ...v186Packet, mode: "ACTIVE" })), null);
+  assert.equal(parse(JSON.stringify({ ...v186Packet, session_id: undefined })), null);
+});
+
+test("ROTEX shows nominal levels in checkpoint order for each firmware session and device", () => {
+  const rates = ["1,88", "2,25", "2,65", "3,21", "3,75", "4,50"];
+  assert.deepEqual(rates.map((_, index) => rotexSpeedDetails({ speedLevel: index + 1, selectedSpeedLevel: index + 1 })[0].value),
+    rates.map((rate, index) => `Level ${index + 1} (${rate}°/s)`));
+  const first = { id: "one", deviceId: "rotex-001", firmwareSessionId: "test-session", speedLevel: 2, selectedSpeedLevel: 4 };
+  const other = { ...first, id: "two", deviceId: "rotex-002", speedLevel: 1, selectedSpeedLevel: 1 };
+  const completed = { ...first, id: "three", speedLevel: 4 };
+  const [original, differentDevice] = groupRotexCheckpoints([first, other, completed]);
+  assert.deepEqual(original.rows, [first, completed]);
+  assert.equal(original.speedSequence, "Level 2 (2,25°/s), pilihan operator Level 4 (3,21°/s) lalu Level 4 (3,21°/s)");
+  assert.deepEqual(differentDevice.rows, [other]);
+  assert.deepEqual(rotexSpeedDetails({ speedLevel: null, selectedSpeedLevel: null }), []);
 });
 
 test("ROTEX V18.5 rejects invalid status, session metadata and incomplete measurements", () => {
@@ -113,8 +143,12 @@ test("ROTEX receipts are bound to the doctor, patient, session, draft version an
   assert.deepEqual(verifyRotexReceipt(sealRotexReceipt(oldReceipt, secret, doctorId, scope), secret, doctorId, scope), receipt);
   const v181Receipt = { ...receipt, result: { ...v181Reading, id: receipt.result.id, receivedAt: time }, issuedAt: time };
   assert.deepEqual(verifyRotexReceipt(sealRotexReceipt(v181Receipt, secret, doctorId, scope), secret, doctorId, scope), { ...receipt, issuedAt: time });
-  const v185Receipt = { ...receipt, result: { ...receipt.result, ...v185Packet }, issuedAt: time };
-  assert.deepEqual(verifyRotexReceipt(sealRotexReceipt(v185Receipt, secret, doctorId, scope), secret, doctorId, scope), v185Receipt);
+  const v185Receipt = { ...receipt, result: { ...v185Packet, final_angle: null, id: receipt.result.id, receivedAt: time }, issuedAt: time };
+  assert.deepEqual(verifyRotexReceipt(sealRotexReceipt(v185Receipt, secret, doctorId, scope), secret, doctorId, scope), {
+    ...v185Receipt, result: { ...v185Receipt.result, ...noSpeed },
+  });
+  const v186Receipt = { ...v185Receipt, result: { ...v185Receipt.result, ...v186Packet } };
+  assert.deepEqual(verifyRotexReceipt(sealRotexReceipt(v186Receipt, secret, doctorId, scope), secret, doctorId, scope), v186Receipt);
   const recovered = { ...receipt, issuedAt: time, result: { ...receipt.result, receivedAt: new Date(now - 3_600_000).toISOString() } };
   assert.deepEqual(verifyRotexReceipt(sealRotexReceipt(recovered, secret, doctorId, scope), secret, doctorId, scope), recovered);
 });
